@@ -33,7 +33,8 @@ const DEFAULTS = {
   categories: null,
   // Only the type is read here (doctor): git, folder, none or '' when setup has not asked yet.
   backup: { type: '' },
-  team: { enabled: false, sharedRepos: [] },
+  // space: the team's shared space, { type: 'git' | 'path', target }, or null when it is not set.
+  team: { enabled: false, space: null, sharedRepos: [], prRules: true },
   projects: {},
 };
 
@@ -96,6 +97,8 @@ function loadConfig(root) {
     backup: { type: str(o.backup?.type, DEFAULTS.backup.type) },
     team: {
       enabled: o.team?.enabled === true,
+      space: teamSpace(o.team?.space),
+      prRules: o.team?.prRules !== false,
       sharedRepos: Array.isArray(o.team?.sharedRepos) ? o.team.sharedRepos.filter((s) => typeof s === 'string') : [],
     },
     projects: {},
@@ -113,6 +116,16 @@ function loadConfig(root) {
     }
   }
   return { config, error, exists: true };
+}
+
+// team.space as /rooflow-setup writes it: { type: "git" | "path", target }. Anything else is null, so a reader only has to
+// check for null. A bare string is taken as a path (written by hand).
+function teamSpace(v) {
+  if (typeof v === 'string') return v.trim() ? { type: 'path', target: v.trim() } : null;
+  if (!v || typeof v !== 'object') return null;
+  const type = v.type === 'git' || v.type === 'path' ? v.type : '';
+  const target = typeof v.target === 'string' ? v.target.trim() : '';
+  return type && target ? { type, target } : null;
 }
 
 // The defaults with the category default filled in (English, since there is no language without a file).
@@ -143,8 +156,11 @@ if (require.main === module) {
   const args = process.argv.slice(2);
   const root = requireRoot();
   if (args[0] === 'config') {
-    const v = loadConfig(root).config[args[1]];
-    process.stdout.write((v === undefined ? '' : String(v)) + '\n');
+    // A dotted key reads inside an object (team.space.target). An object or a list is printed as JSON.
+    let v = loadConfig(root).config;
+    for (const k of String(args[1] || '').split('.')) v = v === null || v === undefined ? undefined : v[k];
+    const ut = v === undefined || v === null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+    process.stdout.write(ut + '\n');
   } else {
     process.stdout.write(root + '\n');
   }

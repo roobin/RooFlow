@@ -227,6 +227,16 @@ ok(fmt.nastaIdRe().exec('Next Id: B20')[1] === '20' && fmt.nastaIdRe().exec('Nä
     c = r.config;
     ok(r.error === '' && c.categoriesSet && c.categories.home.machine === 'Other-PC' && !c.categories.archive, 'loadConfig: categories are read as written, no default added');
     ok(JSON.stringify(c.team.sharedRepos) === '["a"]' && c.team.enabled, 'loadConfig: team.sharedRepos is read');
+    ok(c.team.space === null && c.team.prRules === true, 'loadConfig: no team.space gives null, prRules defaults to true');
+    fs.writeFileSync(path.join(d, 'rooflow.json'), JSON.stringify({ format: 1, team: { enabled: true, space: { type: 'git', target: ' //srv/team.git ' }, prRules: false } }));
+    c = loadConfig(d).config;
+    ok(JSON.stringify(c.team.space) === '{"type":"git","target":"//srv/team.git"}' && c.team.prRules === false, 'loadConfig: team.space and prRules are kept');
+    const cli = (key) => require('child_process').execFileSync('node', [path.join(__dirname, '..', 'scripts', 'root.js'), 'config', key], { encoding: 'utf8', env: { ...process.env, ROOFLOW_ROOT: d } }).trim();
+    ok(cli('team.space.target') === '//srv/team.git' && cli('team.space') === '{"type":"git","target":"//srv/team.git"}', 'root.js config: a dotted key reads inside, an object prints as JSON');
+    fs.writeFileSync(path.join(d, 'rooflow.json'), JSON.stringify({ format: 1, team: { enabled: true, space: { type: 'ftp', target: 'x' } } }));
+    ok(loadConfig(d).config.team.space === null && cli('team.space.target') === '', 'loadConfig: an unknown space type gives null');
+    fs.writeFileSync(path.join(d, 'rooflow.json'), JSON.stringify({ format: 1, team: { enabled: true, space: 'O:\\team' } }));
+    ok(loadConfig(d).config.team.space.type === 'path', 'loadConfig: a bare string space is a path');
     fs.writeFileSync(path.join(d, 'rooflow.json'), JSON.stringify({ format: 1, categories: 'x' }));
     ok(loadConfig(d).error.includes('categories'), 'loadConfig: categories that are not an object is an error');
   } finally {
