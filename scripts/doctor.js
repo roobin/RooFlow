@@ -18,6 +18,7 @@ const { hittaClaude, windowsSokvag } = require('./claude-cli');
 const { requireRoot, loadConfig } = require('./root');
 const pluginInstall = require('./plugin-install');
 const { korStatus } = require('./agent-run.cjs');
+const maps = require('./maps');
 
 const MIN = 60 * 1000;
 const DAG = 24 * 60 * MIN;
@@ -62,6 +63,8 @@ const TEXT = {
     noRegister: 'no projects.md, no project folders to check',
     noFolder: (n, lista) => `${n} project(s) in state now in projects.md have no folder on disk: ${lista}. Set rooflow.json projects.<slug>.folder (the slug is the Folder column in lower case)`,
     foldersOk: (n) => `every project in state now in projects.md has a folder (${n} projects)`,
+    mapsMissing: (n, lista, dir) => `${n} project(s) in state now or next have no map in ${dir}/ yet: ${lista}. The next agent run there builds it`,
+    mapsOk: (dir) => `every project in state now or next has a map in ${dir}/`,
     noRunJson: (lista) => `rooflow.json: projects whose run folder has no run.json: ${lista}`,
     privateShared: (lista) => `private project(s) in rooflow.json team.sharedRepos: ${lista}. A private category is never shared; remove them from sharedRepos`,
     noCategories: 'rooflow.json has no "categories": the default applies (archive is hidden). /rooflow-setup proposes a set',
@@ -129,6 +132,8 @@ const TEXT = {
     noRegister: 'ingen projects.md, inga projektmappar att kontrollera',
     noFolder: (n, lista) => `${n} projekt i läget now i projects.md saknar mapp på disk: ${lista}. Sätt rooflow.json projects.<slug>.folder (sluggen är kolumnen Folder med gemener)`,
     foldersOk: (n) => `alla projekt i läget now i projects.md har en mapp (${n} projekt)`,
+    mapsMissing: (n, lista, dir) => `${n} projekt i läget now eller next saknar ännu karta i ${dir}/: ${lista}. Nästa agentkörning där bygger den`,
+    mapsOk: (dir) => `alla projekt i läget now eller next har en karta i ${dir}/`,
     noRunJson: (lista) => `rooflow.json: projekt vars run-mapp saknar run.json: ${lista}`,
     privateShared: (lista) => `privata projekt i rooflow.json team.sharedRepos: ${lista}. En privat kategori delas aldrig; ta bort dem ur sharedRepos`,
     noCategories: 'rooflow.json har inga "categories": standarden gäller (archive är dold). /rooflow-setup föreslår en uppsättning',
@@ -388,6 +393,14 @@ function projektmappar() {
   if (utanRunJson.length) varna(T.noRunJson(utanRunJson.join(', ')));
 }
 
+// 9c. Maps: the projects in state now or next without a map. Not a fault: the list says where the next agent run builds one.
+function kartor() {
+  if (las(fmt.filnamn(ROT, 'projektregister')) === null) return;
+  const dir = loadConfig(ROT).config.mapsDir;
+  const saknas = maps.missing(ROT);
+  ok(saknas.length ? T.mapsMissing(saknas.length, saknas.join(', '), dir) : T.mapsOk(dir));
+}
+
 // 9b. Categories: every category in projects.md should be in rooflow.json "categories" (key or label). Only checked when the
 // key is set: without it only the default archive is known, and older notebooks would warn on every row.
 // A private project must never be in team.sharedRepos.
@@ -510,6 +523,7 @@ function main() {
   hemligheter();
   installningar();
   projektmappar();
+  kartor();
   claudeCli();
   las_();
   team();

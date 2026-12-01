@@ -26,6 +26,8 @@ const DEFAULTS = {
   claudeCli: '',
   trustAgentFolders: false,
   projectsDir: '',
+  // The folder of the project maps (scripts/maps.js), relative to the notebook.
+  mapsDir: 'maps',
   models: { routine: 'haiku', agents: 'sonnet', build: 'sonnet' },
   // Where work runs, per kind: "hidden" (a subagent or scripts/agent.sh) or "tree" (a session in the app's session tree).
   visibility: { routine: 'hidden', agents: 'hidden', build: 'hidden' },
@@ -83,6 +85,7 @@ function loadConfig(root) {
     claudeCli: str(o.claudeCli, DEFAULTS.claudeCli).trim(),
     trustAgentFolders: o.trustAgentFolders === true,
     projectsDir: str(o.projectsDir, DEFAULTS.projectsDir),
+    mapsDir: str(o.mapsDir, DEFAULTS.mapsDir).trim() || DEFAULTS.mapsDir,
     models: {
       routine: str(o.models?.routine, DEFAULTS.models.routine) || DEFAULTS.models.routine,
       agents: str(o.models?.agents, DEFAULTS.models.agents) || DEFAULTS.models.agents,

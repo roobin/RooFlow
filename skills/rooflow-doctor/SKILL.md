@@ -1,6 +1,6 @@
 ---
 name: rooflow-doctor
-description: Check the RooFlow installation (fresh radar.json, stuck states, unreported runs, Next Id, BOM and mojibake, passwords in tracked logs, rooflow.json, project folders, the Claude Code CLI, lock files, dead agents, team mode, growing files, the backup target, an installed plugin older than its local source repo, the scheduled morning job). Run when the owner types /rooflow-doctor, "is everything healthy" or "check the installation". Read-only.
+description: Check the RooFlow installation (fresh radar.json, stuck states, unreported runs, Next Id, BOM and mojibake, passwords in tracked logs, rooflow.json, project folders, projects without a map, the Claude Code CLI, lock files, dead agents, team mode, growing files, the backup target, an installed plugin older than its local source repo, the scheduled morning job). Run when the owner types /rooflow-doctor, "is everything healthy" or "check the installation". Read-only.
 ---
 
 # /rooflow-doctor

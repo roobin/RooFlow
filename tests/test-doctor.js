@@ -114,7 +114,9 @@ bryt('invalid rooflow.json', { 'rooflow.json': '{ nope' }, 'ERROR', 'rooflow.jso
     'projects.md': tabell(['Next-One', 'jobb', 'yes', 'no', 'next', ''], ['Wait-One', 'jobb', 'yes', 'no', 'waiting', ''], ['Park-One', 'jobb', 'yes', 'no', 'parked', ''], ['Dash-One', 'jobb', 'yes', 'no', '–', ''], ['No-Repo', 'Jobb', 'no', '–', 'now', '']),
     'rooflow.json': medKat({}),
   }, 'WARNING', 'no-repo');
-  ok(!/next-one|wait-one|park-one|dash-one/.test(regel), 'next, waiting, parked and a dash are not checked for a folder');
+  // The map line (maps.js) lists next projects on purpose; the folder rule is about the other lines.
+  const utanKarta = regel.split('\n').filter((r) => !/no map/.test(r)).join('\n');
+  ok(!/next-one|wait-one|park-one|dash-one/.test(utanKarta), 'next, waiting, parked and a dash are not checked for a folder');
   ok(/1 project\(s\) in state now/.test(regel), 'a project without a repo is checked like any other (repo and folder are different things)');
   const andra = bryt('machine and hidden categories are not checked for a folder', {
     'projects.md': tabell(['Far-One', 'Hemma', 'yes', 'no', 'now', ''], ['Old-One', 'arkiv', 'yes', 'no', 'now', '']),

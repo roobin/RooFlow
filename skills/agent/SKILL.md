@@ -143,14 +143,30 @@ Do not create a worktree and do not switch branch. Read the project's CLAUDE.md 
 
 Task: <the task>
 
+Map: <the map's path>. Read it before you look in the code; add a line under Traps in the map if you learned a new one.
+
 Answer in <the owner's language>.
 
 <the agent contract, pasted from rules/agent-contract.md>
 ```
 
+**The map line.** `node ${CLAUDE_PLUGIN_ROOT}/scripts/maps.js path <project>` gives the map's path (in `mapsDir` of `rooflow.json`,
+`maps` by default). When the file does not exist, the first run builds it: replace the map line with "This project has no map
+yet. Before you finish, write <the map's path> from ${CLAUDE_PLUGIN_ROOT}/templates/map.md: at most about 40 lines, the commit you
+checked it against on the first line, build, test and run only as a pointer to the project's CLAUDE.md, topic -> path, traps."
+`/rooflow-doctor` lists the projects in state now or next that still have no map.
+
 **Session title.** When the notebook starts an app session and when the status file's `State` changes, set the title with
 `set_session_title` (if the app offers it) to `[RUN] <Project> · <thing>`, `[ASK] ...` or `[DONE] ...`. Do it in the same cheap routine
 that follows up the agents, not every minute. There is no limit on the number of agents that run at once.
+
+## Lookups in a project: a scout
+
+When you need to know something about a project's code (where something is, how it works, what a change would touch), do not
+read the code yourself and do not start a full agent. Send one subagent on the `routine` model (the Explore type when the app
+offers it), the scout. Its task text: "Read <the map's path> first, then look in <folder> only as far as needed. Answer <the
+question> in at most five lines, every fact with file:line. If the map was wrong or is missing something, say which line." You
+judge the answer; the scout never changes a file. A wrong map line goes to the next agent in that project as a fix to make.
 
 ## `/agent` without text: follow up
 
