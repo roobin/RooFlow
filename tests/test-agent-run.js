@@ -45,9 +45,9 @@ try {
   // The lock per project folder: one agent per folder while its process lives.
   const { mappNyckel, lasFil } = require('../scripts/agent-run.cjs');
   if (process.platform === 'win32') {
-    ok(mappNyckel('/c/Code/Alpha') === mappNyckel('C:\\Code\\alpha\\') && mappNyckel('c:/code/alpha') === mappNyckel('C:/Code/Alpha'), 'the folder key is the same however the folder is written');
+    ok(mappNyckel('/c/work/Alpha') === mappNyckel('C:\\work\\alpha\\') && mappNyckel('c:/WORK/alpha') === mappNyckel('C:/work/Alpha'), 'the folder key is the same however the folder is written');
   }
-  ok(mappNyckel('C:/Code/Alpha') !== mappNyckel('C:/Code/Beta') && /^alpha-[0-9a-f]{8}$/i.test(mappNyckel('C:/Code/Alpha')), 'different folders, different keys; the key starts with the folder name');
+  ok(mappNyckel('C:/work/Alpha') !== mappNyckel('C:/work/Beta') && /^alpha-[0-9a-f]{8}$/i.test(mappNyckel('C:/work/Alpha')), 'different folders, different keys; the key starts with the folder name');
   const mappA = path.join(rot, 'project-a');
   let r = kor('start', 'first', String(process.pid), 'l', mappA);
   ok(r.status === 0 && fs.existsSync(lasFil(rot, mappA)), 'the first agent takes the folder lock');

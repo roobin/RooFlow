@@ -14,8 +14,8 @@ let fel = 0;
 const ok = (v, t) => { console.log((v ? 'OK   ' : 'FAIL ') + t); if (!v) fel++; };
 const skriv = (rel, text) => { fs.mkdirSync(path.dirname(path.join(rot, rel)), { recursive: true }); fs.writeFileSync(path.join(rot, rel), text); };
 const finns = (rel) => fs.existsSync(path.join(mal, rel));
-const git = (...a) => execFileSync('git', ['-C', rot, '-c', 'user.name=test', '-c', 'user.email=test@example.invalid', ...a], { encoding: 'utf8' });
-const kor = (...a) => spawnSync('node', [skript, ...a], { encoding: 'utf8', env: { ...process.env, ROOFLOW_ROOT: rot, GIT_AUTHOR_NAME: 'test', GIT_AUTHOR_EMAIL: 'test@example.invalid', GIT_COMMITTER_NAME: 'test', GIT_COMMITTER_EMAIL: 'test@example.invalid' } });
+const git = (...a) => execFileSync('git', ['-C', rot, '-c', 'user.name=test', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' });
+const kor = (...a) => spawnSync('node', [skript, ...a], { encoding: 'utf8', env: { ...process.env, ROOFLOW_ROOT: rot, GIT_AUTHOR_NAME: 'test', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 'test', GIT_COMMITTER_EMAIL: 't@t' } });
 
 try {
   fs.rmSync(bas, { recursive: true, force: true });

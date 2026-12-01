@@ -33,7 +33,7 @@ function pidFil(rot, slug) {
   return path.join(rot, 'status', 'kor', `${slugAv(slug)}.pid`);
 }
 
-// The same folder gives the same lock however it is written: /c/Code/x, C:\Code\x\ or c:/code/x.
+// The same folder gives the same lock however it is written: /c/work/x, C:\work\x\ or c:/WORK/x.
 function mappNyckel(mapp) {
   let p = path.resolve(windowsSokvag(mapp)).replace(/[\\/]+$/, '');
   if (process.platform === 'win32') p = p.toLowerCase();
