@@ -102,6 +102,7 @@ const setup = skillText['rooflow-setup'];
 for (const ord of ['name', 'language', 'calendar', 'outlook', 'Scheduled morning', 'Run /morning.', 'Backup', 'private', 'Team mode', 'settings.local.json', 'agent contract', 'init.js', 'never overwrites']) {
   ok(setup.toLowerCase().includes(ord.toLowerCase()), `rooflow-setup mentions "${ord}"`);
 }
+ok(/scripts\/backup\.js/.test(setup) && /backup\.exclude/.test(setup) && !/cp -ru/.test(setup) && /MSYS_NO_PATHCONV=1/.test(setup), 'rooflow-setup: the folder backup runs scripts/backup.js (robocopy), documents backup.exclude, no cp -ru');
 const MALLAR = ['rooflow.json', 'decisions.md', 'promises.md', 'inbox.md', 'today.md', 'handover.md', 'projects.md', 'commands.md', 'CLAUDE.md', 'status/_template.md', 'after-release.md'];
 for (const rel of MALLAR) ok(fs.existsSync(path.join(repo, 'templates', rel)), `templates/${rel} exists`);
 const mall = JSON.parse(las('templates/rooflow.json'));

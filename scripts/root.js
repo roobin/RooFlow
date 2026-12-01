@@ -31,8 +31,9 @@ const DEFAULTS = {
   visibility: { routine: 'hidden', agents: 'hidden', build: 'hidden' },
   // Project categories (scripts/categories.js). Without the key in rooflow.json the default for the language applies.
   categories: null,
-  // Only the type is read here (doctor): git, folder, none or '' when setup has not asked yet.
-  backup: { type: '' },
+  // type: git, folder, none or '' when setup has not asked yet. exclude: paths relative to the notebook that a folder
+  // backup leaves out (scripts/backup.js).
+  backup: { type: '', target: '', when: '', exclude: [] },
   // space: the team's shared space, { type: 'git' | 'path', target }, or null when it is not set.
   team: { enabled: false, space: null, sharedRepos: [], prRules: true },
   projects: {},
@@ -94,7 +95,12 @@ function loadConfig(root) {
     },
     categories: null,
     categoriesSet: o.categories !== undefined,
-    backup: { type: str(o.backup?.type, DEFAULTS.backup.type) },
+    backup: {
+      type: str(o.backup?.type, DEFAULTS.backup.type),
+      target: str(o.backup?.target, DEFAULTS.backup.target).trim(),
+      when: str(o.backup?.when, DEFAULTS.backup.when),
+      exclude: Array.isArray(o.backup?.exclude) ? o.backup.exclude.filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim()) : [],
+    },
     team: {
       enabled: o.team?.enabled === true,
       space: teamSpace(o.team?.space),

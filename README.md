@@ -80,11 +80,13 @@ It is one plugin with three parts: scripts (`scripts/`), the Radar mod (`hooks/`
   the notebook, and logs to `status/logg/` in the notebook. Agents are only started when you ask a skill to start one.
   The agent runs with `--permission-mode auto` by default (`acceptEdits` on request), so it can edit files and run commands
   in that project folder without asking for each step, within Claude Code's own auto-mode rules.
+- `scripts/backup.js` runs only with backup type `folder`, from the morning, handover and friday skills: it commits the notebook
+  (if it is a git repository) and copies it to the folder you chose with `robocopy` (Windows), never deleting anything there.
 - A SessionStart hook (`scripts/session-rules.js`) adds the rules to the session, only when the session is in a notebook.
 - Optional, opened from the panel or off by default: VS Code and the browser (`code`, `open`, `xdg-open`, `rundll32`), the
   Servers addon (starts the commands you list in a project's `run.json`; uses `netstat`, `taskkill` and `runas`), and
   `trustAgentFolders`, which marks an agent's project folder as trusted in `~/.claude.json`.
-- The plugin writes only inside the notebook folder (apart from the opt-in `trustAgentFolders` setting), sends nothing to
+- The plugin writes only inside the notebook folder (apart from the opt-in `trustAgentFolders` setting and the backup folder you chose), sends nothing to
   other services and makes no network requests of its own. Agents it starts talk to Claude as any Claude Code session does.
 
 ## The notebook

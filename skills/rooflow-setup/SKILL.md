@@ -91,6 +91,10 @@ Only for **git** and **folder**, ask when: `commit` (after every handover commit
 `"backup": { "type": "git" | "folder", "target": "<url or path>", "when": "commit" | "day" }`. For **none** nothing is asked about
 when: save `"backup": { "type": "none", "target": "", "when": "" }`.
 
+For **folder**, `backup.exclude` (optional, not asked) is a list of paths relative to the notebook that the copy leaves out, on top of
+what is always left out (see "Running the backup"), e.g. `"exclude": ["archive/2026-11-tools", "notes/private.md"]`. A folder is left
+out with everything in it. The owner adds it by hand; mention it once when the notebook holds large or private folders.
+
 **Local history.** If the notebook is not a git repository after this (backup `folder` or `none`), ask: "Keep a local history of the
 notebook with git? Nothing leaves this computer; it is not a backup." After a yes: `git init` and the `.gitignore` below. Without a
 repository nothing in the notebook is committed: the `handover` skill commits only when the notebook is a repository.
@@ -103,8 +107,12 @@ The notebook's `.gitignore` holds `status/logg/` (run logs can hold secrets), `s
 Used by the `handover`, `friday` and `morning` skills when `backup.type` is not empty or `none` and `backup.when` fits.
 - **git:** in the notebook, `git add -A`, `git commit -m "notebook <YYYY-MM-DD>"` (nothing to commit is fine) and `git push origin HEAD`.
   This push is the owner's chosen setting; it is the only push the notebook does by itself. If it fails, say so and do not retry in a loop.
-- **folder:** copy the notebook to `backup.target` without deleting anything there (`cp -ru` in Git Bash), leaving out `.git/` and
-  `status/logg/`.
+- **folder:** run `node <plugin>/scripts/backup.js` in the notebook. It first commits the notebook when it is a git repository
+  (`git add -A` and a commit; nothing to commit is fine), then copies it to `backup.target` with robocopy, without `/MIR`, so
+  nothing on the target is ever deleted. Left out: `.git`, every folder named `logg` (run logs can hold secrets),
+  `.claude/settings.local.json`, everything `.gitignore` ignores, and `backup.exclude`. Exit code 0 is done, 1 is a failed commit or
+  copy (the script prints why), 2 is settings that do not allow it. robocopy is Windows only. Run by hand from Git Bash, robocopy
+  needs `MSYS_NO_PATHCONV=1`, otherwise its `/E`-style switches are rewritten into paths; its exit codes 0 to 7 mean success.
 Say in one line that the backup ran, or what failed.
 
 ## 9. Team mode
