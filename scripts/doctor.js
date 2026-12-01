@@ -242,7 +242,7 @@ function statusfiler(besluten) {
     antal++;
     const upp = lokaltDatum(h.uppdaterad);
     if (h.lage === 'kör') {
-      const k = korStatus(ROT, slug);
+      const k = korStatus(ROT, slug, h.uppdaterad);
       if (k.status === 'borta') borta.push(`${slug} (pid ${k.pid})`);
     }
     if (h.lage === 'kör' && upp && NU - upp > DAG) fastKor.push(`${slug} (${Math.round((NU - upp) / DAG * 10) / 10} d)`);

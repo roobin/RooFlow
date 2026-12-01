@@ -613,7 +613,7 @@ function samla(nu) {
     // Agents rarely rewrite the state once the decision is made; with no Needs and no open B-id they wait for nothing.
     if (h.lage === 'frågar' && !fragaId && !behover) continue;
     // The status file says running, but the run's pid file (agent.sh) says the run ended or its process is gone: stuck.
-    const kor = h.lage === 'kör' ? korStatus(ROOT, slug) : { status: '' };
+    const kor = h.lage === 'kör' ? korStatus(ROOT, slug, h.uppdaterad) : { status: '' };
     const borta = kor.status === 'borta';
     if (borta) bortaSlugs.add(slug);
     rorSig.set(slug, {

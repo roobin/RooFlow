@@ -51,9 +51,14 @@ function lasPid(rot, slug) {
 
 // '' when nothing is known (no pid file: the agent was not started by agent.sh), 'kör' while the pid lives,
 // 'borta' when the run has ended or its process is gone.
-function korStatus(rot, slug) {
+// uppdaterad is the status file's Updated: written after the run's end, it comes from a later session on the same task
+// (started some other way), and the old pid file says nothing about it. A run killed before it could write its end
+// cannot be told apart that way, and stays 'borta' until a new agent.sh run on the task.
+function korStatus(rot, slug, uppdaterad = '') {
   const p = lasPid(rot, slug);
   if (!p || !p.pid) return { status: '', pid: 0 };
+  const statusTid = String(uppdaterad).replace('T', ' ').slice(0, 16);
+  if (p.end && statusTid && statusTid > p.end) return { status: '', pid: p.pid };
   if (p.end || !lever(p.pid)) return { status: 'borta', pid: p.pid, end: p.end || '' };
   return { status: 'kör', pid: p.pid };
 }
@@ -62,22 +67,27 @@ function korStatus(rot, slug) {
 function start(rot, slug, pid, logg, mapp) {
   const fil = pidFil(rot, slug);
   fs.mkdirSync(path.dirname(fil), { recursive: true });
-  if (mapp) {
-    const r = tagPidLas(lasFil(rot, mapp), pid, { slug: slugAv(slug), folder: mapp, start: tid() });
+  const lock = mapp ? lasFil(rot, mapp) : '';
+  if (lock) {
+    const r = tagPidLas(lock, pid, { slug: slugAv(slug), folder: mapp, start: tid() });
     if (!r.ok) {
       const h = r.holder || {};
       const vem = h.slug ? ` (${h.slug}, pid ${h.pid}, since ${h.start})` : '';
       return `another agent already runs in ${mapp}${vem}. Wait until it is done, or continue it with agent-resume.sh when it has ended.`;
     }
   }
-  fs.writeFileSync(fil, JSON.stringify({ pid: Number(pid), slug: slugAv(slug), folder: mapp || '', log: logg || '', start: tid() }) + '\n');
+  // The lock's path is kept in the pid file: at the end the runner stands in the project folder, so a relative folder
+  // would resolve to another lock.
+  fs.writeFileSync(fil, JSON.stringify({ pid: Number(pid), slug: slugAv(slug), folder: mapp || '', log: logg || '', lock, start: tid() }) + '\n');
   return '';
 }
 
 function slut(rot, slug, pid, kod, mapp) {
-  if (mapp) slappPidLas(lasFil(rot, mapp), pid);
   const p = lasPid(rot, slug);
-  if (!p || String(p.pid) !== String(pid)) return;
+  const egen = p && String(p.pid) === String(pid);
+  if (egen && p.lock) slappPidLas(p.lock, pid);
+  else if (mapp) slappPidLas(lasFil(rot, mapp), pid);
+  if (!egen) return;
   p.end = tid();
   p.code = Number(kod);
   fs.writeFileSync(pidFil(rot, slug), JSON.stringify(p) + '\n');

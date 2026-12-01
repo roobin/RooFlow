@@ -64,6 +64,22 @@ try {
   r = kor('start', 'after-crash', '999999', 'l', mappA);
   ok(r.status === 0 && JSON.parse(fs.readFileSync(lasFil(rot, mappA), 'utf8')).slug === 'after-crash', 'a lock whose process is dead is taken over');
 
+  // A relative folder: the end runs from inside the project folder, so the lock is released through the path in the pid file.
+  fs.mkdirSync(path.join(rot, 'rel', 'project-c'), { recursive: true });
+  const relKor = (cwd, ...a) => spawnSync('node', [skript, ...a], { cwd, encoding: 'utf8', env: { ...process.env, ROOFLOW_ROOT: rot } });
+  relKor(path.join(rot, 'rel'), 'start', 'relative', String(process.pid), 'l', 'project-c');
+  const relLas = lasFil(rot, path.join(rot, 'rel', 'project-c'));
+  ok(fs.existsSync(relLas), 'a relative folder takes the lock of the absolute folder');
+  relKor(path.join(rot, 'rel', 'project-c'), 'end', 'relative', String(process.pid), '0', 'project-c');
+  ok(!fs.existsSync(relLas), 'the end, run from inside the project folder, releases that lock');
+
+  // A later session on the same task (not through agent.sh) writes Updated after the old run's end: not gone.
+  const pidRel = path.join(rot, 'status', 'kor', 'later.pid');
+  fs.mkdirSync(path.dirname(pidRel), { recursive: true });
+  fs.writeFileSync(pidRel, JSON.stringify({ pid: dodPid, slug: 'later', start: '2026-11-01 10:00', end: '2026-11-01 11:00', code: 0 }));
+  ok(korStatus(rot, 'later', '2026-11-02 09:00').status === '', 'status Updated after the run ended: the old pid file is ignored');
+  ok(korStatus(rot, 'later', '2026-11-01 10:30').status === 'borta' && korStatus(rot, 'later').status === 'borta', 'status Updated before the end (or unknown): gone');
+
   // Radar: a status file that says running while its run is gone is stuck, and does not count as running now.
   skriv('status/dead.md', `State: running\nDoing: building\nTask: dead\nUpdated: ${nu()}\n`);
   skriv('status/fresh.md', `State: running\nDoing: other\nTask: fresh\nUpdated: ${nu()}\n`);
