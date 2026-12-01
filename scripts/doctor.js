@@ -77,6 +77,18 @@ const TEXT = {
     pluginOlder: (n, h) => `is ${n === null ? 'some' : n} commit(s) older than HEAD ${h} in its local source`,
     pluginDiffers: (h) => `differs from HEAD ${h} in its local source`,
     pluginOld: (k, scope, sha, hur, av, pa) => `plugin ${k} (${scope}) is installed at ${sha}, which ${hur}. "claude plugin update" does nothing while the version in plugin.json is unchanged. From the notebook folder run: ${av}, then: ${pa}, and start a new session`,
+    teamOff: 'team mode is off',
+    teamNoSpace: 'rooflow.json team.enabled is true, but team.space is missing or incomplete ({ "type": "git" | "path", "target": "..." }). Run /rooflow-setup again',
+    teamSpaceGone: (t) => `team.space ${t} cannot be reached (a network drive not connected?)`,
+    teamSpaceOk: (typ, t) => `team.space (${typ}) ${t} can be reached`,
+    teamSpaceRemote: (t) => `team.space is the git repository ${t}; not contacted (doctor makes no network calls)`,
+    growth: (lista) => `files that grow: ${lista}. /cleanup rotates journal and subagents by month; /handover rewrites handover.md short`,
+    growthOk: (lista) => `no file grows past its limit (${lista})`,
+    backupNoTarget: 'backup.type is folder, but backup.target is empty: nothing is copied. Run /rooflow-setup again',
+    backupGone: (t) => `backup.target ${t} cannot be reached (a network drive not connected?): the folder backup fails`,
+    backupOk: (t) => `backup.target ${t} can be reached`,
+    backupNoRemote: 'backup.type is git, but the notebook has no remote "origin": the push fails. Run /rooflow-setup again',
+    backupRemote: (u) => `backup to the git remote origin ${u}; not contacted (doctor makes no network calls)`,
     scheduled: '-  scheduled jobs: cannot be read by a script, the skill checks them separately',
     total: (o, w, e) => `Total: ${o} OK, ${w} WARNING, ${e} ERROR`,
   },
@@ -132,6 +144,18 @@ const TEXT = {
     pluginOlder: (n, h) => `är ${n === null ? 'några' : n} commit(s) äldre än HEAD ${h} i sin lokala källa`,
     pluginDiffers: (h) => `skiljer sig från HEAD ${h} i sin lokala källa`,
     pluginOld: (k, scope, sha, hur, av, pa) => `pluginet ${k} (${scope}) är installerat på ${sha}, som ${hur}. "claude plugin update" gör ingenting så länge versionen i plugin.json är oförändrad. Kör från anteckningsboksmappen: ${av}, sedan: ${pa}, och starta en ny session`,
+    teamOff: 'teamläget är av',
+    teamNoSpace: 'rooflow.json team.enabled är true, men team.space saknas eller är ofullständig ({ "type": "git" | "path", "target": "..." }). Kör /rooflow-setup igen',
+    teamSpaceGone: (t) => `team.space ${t} går inte att nå (en nätverksenhet som inte är ansluten?)`,
+    teamSpaceOk: (typ, t) => `team.space (${typ}) ${t} går att nå`,
+    teamSpaceRemote: (t) => `team.space är git-repot ${t}; inte kontaktat (doctor gör inga nätverksanrop)`,
+    growth: (lista) => `filer som växer: ${lista}. /cleanup roterar journal och subagents per månad; /handover skriver om handover.md kort`,
+    growthOk: (lista) => `ingen fil växer över sin gräns (${lista})`,
+    backupNoTarget: 'backup.type är folder, men backup.target är tom: inget kopieras. Kör /rooflow-setup igen',
+    backupGone: (t) => `backup.target ${t} går inte att nå (en nätverksenhet som inte är ansluten?): mappbackupen misslyckas`,
+    backupOk: (t) => `backup.target ${t} går att nå`,
+    backupNoRemote: 'backup.type är git, men anteckningsboken har ingen remote "origin": pushen misslyckas. Kör /rooflow-setup igen',
+    backupRemote: (u) => `backup till git-remoten origin ${u}; inte kontaktad (doctor gör inga nätverksanrop)`,
     scheduled: '-  schemalagda jobb: kan inte läsas av ett skript, skillen kontrollerar dem separat',
     total: (o, w, e) => `Summa: ${o} OK, ${w} WARNING, ${e} ERROR`,
   },
@@ -425,6 +449,56 @@ function pluginVersion() {
   varna(T.pluginOld(r.nyckel, r.scope, kort(r.sha), hur, av, pa));
 }
 
+// 13. Team mode: with team.enabled, team.space must be set, and a folder (path, or git on a local or network path) must exist.
+// A git url on a server is not contacted: doctor reads files only and makes no network calls.
+function team() {
+  const t = loadConfig(ROT).config.team;
+  if (!t.enabled) return ok(T.teamOff);
+  if (!t.space) return varna(T.teamNoSpace);
+  const { type, target } = t.space;
+  if (type === 'git' && /^[a-z][a-z0-9+.-]*:\/\/|^[^/\\]+@[^:]+:/i.test(target)) return ok(T.teamSpaceRemote(target));
+  if (!fs.existsSync(path.resolve(ROT, windowsSokvag(target)))) return varna(T.teamSpaceGone(target));
+  ok(T.teamSpaceOk(type, target));
+}
+
+// 14. Files that grow without a limit of their own. The journal and the subagents log are rotated by /cleanup; handover.md
+// is read at every start, so a long one costs every session.
+function tillvaxt() {
+  const filer = [
+    { rel: 'status/journal.jsonl', max: 1024 * 1024 },
+    { rel: fmt.filnamn(ROT, 'underagenter'), max: 1024 * 1024 },
+    { rel: fmt.filnamn(ROT, 'overlamning'), max: 20 * 1024 },
+  ];
+  const kb = (n) => `${Math.round(n / 1024)} KB`;
+  const stora = [];
+  const alla = [];
+  for (const f of filer) {
+    let st;
+    try { st = fs.statSync(path.join(ROT, f.rel)); } catch { continue; }
+    alla.push(`${f.rel} ${kb(st.size)}`);
+    if (st.size > f.max) stora.push(`${f.rel} ${kb(st.size)} (limit ${kb(f.max)})`);
+  }
+  if (stora.length) varna(T.growth(stora.join(', ')));
+  else ok(T.growthOk(alla.join(', ') || '-'));
+}
+
+// 15. The backup target. A folder must exist (a network drive may be gone); git needs a remote "origin", which is read
+// from the local repository only.
+function backupMal() {
+  const b = loadConfig(ROT).config.backup;
+  if (b.type === 'folder') {
+    if (!b.target) return varna(T.backupNoTarget);
+    if (!fs.existsSync(path.resolve(ROT, windowsSokvag(b.target)))) return varna(T.backupGone(b.target));
+    return ok(T.backupOk(b.target));
+  }
+  if (b.type === 'git') {
+    let url = '';
+    try { url = execFileSync('git', ['-C', ROT, 'remote', 'get-url', 'origin'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).trim(); } catch { /* no remote */ }
+    if (!url) return varna(T.backupNoRemote);
+    return ok(T.backupRemote(url.replace(/\/\/[^/@]*@/, '//')));
+  }
+}
+
 function main() {
   const filBeslut = las(fmt.filnamn(ROT, 'beslut')) || '';
   const oppna = beslutsblock(filBeslut);
@@ -438,6 +512,9 @@ function main() {
   projektmappar();
   claudeCli();
   las_();
+  team();
+  tillvaxt();
+  backupMal();
   pluginVersion();
   console.log(T.scheduled);
   for (const [niva, text] of rader) console.log(`${niva.padEnd(8)} ${text}`);

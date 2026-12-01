@@ -146,6 +146,24 @@ bryt('invalid rooflow.json', { 'rooflow.json': '{ nope' }, 'ERROR', 'rooflow.jso
     'rooflow.json': JSON.stringify({ format: 1, projects: { demo: { folder: '.', run: 'notes' } } }),
   }, 'WARNING', 'no run.json: demo');
 }
+// Team mode, file growth and the backup target (scripts/doctor.js 13-15).
+{
+  const med = (extra) => JSON.stringify({ ...JSON.parse(FRISK['rooflow.json']), ...extra });
+  const finnsMapp = path.join(rot, 'notes');
+  bryt('team mode off: OK', {}, 'OK', 'team mode is off');
+  bryt('team.enabled without team.space warns', { 'rooflow.json': med({ team: { enabled: true } }) }, 'WARNING', 'team.space is missing or incomplete');
+  bryt('team.space path that does not exist warns', { 'rooflow.json': med({ team: { enabled: true, space: { type: 'path', target: path.join(rot, 'gone') } } }) }, 'WARNING', 'cannot be reached');
+  bryt('team.space path that exists: OK', { 'rooflow.json': med({ team: { enabled: true, space: { type: 'path', target: finnsMapp } } }) }, 'OK', `team.space (path) ${finnsMapp} can be reached`);
+  bryt('team.space git url is not contacted', { 'rooflow.json': med({ team: { enabled: true, space: { type: 'git', target: 'https://example.invalid/team.git' } } }) }, 'OK', 'not contacted');
+  bryt('team.space git on a local path is checked like a folder', { 'rooflow.json': med({ team: { enabled: true, space: { type: 'git', target: path.join(rot, 'gone.git') } } }) }, 'WARNING', 'cannot be reached');
+  bryt('small files: the growth check is OK', {}, 'OK', 'no file grows past its limit');
+  bryt('a large handover.md warns', { 'handover.md': 'x'.repeat(21 * 1024) }, 'WARNING', 'handover.md 21 KB (limit 20 KB)');
+  bryt('a large journal warns', { 'status/journal.jsonl': (FRISK['status/journal.jsonl']).repeat(Math.ceil(1100 * 1024 / FRISK['status/journal.jsonl'].length)) }, 'WARNING', 'status/journal.jsonl');
+  bryt('backup folder without target warns', { 'rooflow.json': med({ backup: { type: 'folder', target: '' } }) }, 'WARNING', 'backup.target is empty');
+  bryt('backup folder that cannot be reached warns', { 'rooflow.json': med({ backup: { type: 'folder', target: path.join(rot, 'no-drive') } }) }, 'WARNING', 'cannot be reached');
+  bryt('backup folder that exists: OK', { 'rooflow.json': med({ backup: { type: 'folder', target: finnsMapp } }) }, 'OK', `backup.target ${finnsMapp} can be reached`);
+  bryt('backup git without origin warns', { 'rooflow.json': med({ backup: { type: 'git', target: 'x' } }) }, 'WARNING', 'no remote "origin"');
+}
 bryt('claudeCli that does not exist warns', { 'rooflow.json': JSON.stringify({ format: 1, claudeCli: 'tools/gone' }) }, 'WARNING', "claudeCli 'tools/gone' does not exist");
 bryt('claudeCli that is the desktop app warns', { 'rooflow.json': JSON.stringify({ format: 1, claudeCli: 'apps/AppData/Local/AnthropicClaude/claude.exe' }), 'apps/AppData/Local/AnthropicClaude/claude.exe': 'x' }, 'WARNING', 'looks like the desktop app');
 ok(rad(doctor().ut, 'OK', 'Claude Code CLI: tools/claude'), 'the CLI that was found is named');

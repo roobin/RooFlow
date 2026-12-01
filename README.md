@@ -73,7 +73,9 @@ It is one plugin with three parts: scripts (`scripts/`), the Radar mod (`hooks/`
   notebook as the working directory. They read and write the files in the notebook folder, and nothing else.
 - `/rooflow-doctor` (`scripts/doctor.js`) also reads `~/.claude/plugins/installed_plugins.json` and
   `known_marketplaces.json`, and when the plugin was installed from a local folder that is a git repository, runs
-  `git rev-parse` and `git merge-base` there, to warn when the installed copy is older than its source. Read-only.
+  `git rev-parse` and `git merge-base` there, to warn when the installed copy is older than its source. It checks that the
+  backup folder and a team space on a path exist, and runs `git remote get-url origin` in the notebook for a git backup; a git
+  url on a server is never contacted. Read-only.
 - `scripts/radar.js` runs every five minutes while the mod is on. It reads the notebook, runs `git log` in the project
   folders listed in the notebook, and writes `status/radar.json` in the notebook.
 - `scripts/agent.sh` starts a project agent: it runs `claude -p` headless in the project folder you give it, with a brief from

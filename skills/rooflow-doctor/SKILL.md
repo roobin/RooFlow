@@ -1,6 +1,6 @@
 ---
 name: rooflow-doctor
-description: Check the RooFlow installation (fresh radar.json, stuck states, unreported runs, Next Id, BOM and mojibake, passwords in tracked logs, rooflow.json, project folders, the Claude Code CLI, lock files, an installed plugin older than its local source repo, the scheduled morning job). Run when the owner types /rooflow-doctor, "is everything healthy" or "check the installation". Read-only.
+description: Check the RooFlow installation (fresh radar.json, stuck states, unreported runs, Next Id, BOM and mojibake, passwords in tracked logs, rooflow.json, project folders, the Claude Code CLI, lock files, dead agents, team mode, growing files, the backup target, an installed plugin older than its local source repo, the scheduled morning job). Run when the owner types /rooflow-doctor, "is everything healthy" or "check the installation". Read-only.
 ---
 
 # /rooflow-doctor
@@ -16,6 +16,8 @@ Nothing is changed. The script checks, this skill explains and proposes. Answer 
 3. Per WARNING or ERROR: one line with a proposed action, without doing it:
    - radar.json old: the mod is not loaded in the session, or run `node ${CLAUDE_PLUGIN_ROOT}/scripts/radar.js --quiet`.
    - running for over 24 h: ask the agent (or the owner) to set State: done/stuck, or archive the file with `/cleanup`.
+   - running but the run's process is gone (`status/kor/<task>.pid`): the agent died or ended without rewriting its status file.
+     Read its log in `status/logg/`, then set State: stuck or done, or continue it with `agent-resume.sh`.
    - asking without a B-id: put the question in `decisions.md` (the `decisions` skill) or set State right.
    - unreported runs: read the log in `status/logg/` and write the report, or continue the agent.
    - Next Id: raise the line to the highest Id + 1 (a person, with the lock in `scripts/lock.cjs`); duplicates: change the Id of the newer.
@@ -28,6 +30,12 @@ Nothing is changed. The script checks, this skill explains and proposes. Answer 
      state now are checked.
    - a category in `projects.md` that is not in `categories`: add it (`/rooflow-setup` step Categories) or rename it in `projects.md`.
    - a private project in `team.sharedRepos`: remove it from `sharedRepos`; a private category is never shared.
+   - team mode without `team.space`, or a space that cannot be reached: run `/rooflow-setup` (step Team mode) again, or connect the
+     network drive. A git url on a server is never contacted by doctor.
+   - files that grow: `/cleanup` rotates `status/journal.jsonl` and `status/subagents.jsonl` by month; a long `handover.md` is
+     rewritten short at the next `/handover`.
+   - backup target missing or not reachable: connect the drive, or run `/rooflow-setup` (step Backup) again. With git: add the
+     remote `origin`.
    - Claude Code CLI missing or the desktop app: agents cannot start. Install the CLI or set `claudeCli` in `rooflow.json`
      (`/rooflow-setup` shows what was found).
    - plugin older than its local source repo (only for someone who develops the plugin from a local folder): `claude plugin update`
