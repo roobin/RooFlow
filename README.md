@@ -78,6 +78,7 @@ It is one plugin with three parts: scripts (`scripts/`), the Radar mod (`hooks/`
   folders listed in the notebook, and writes `status/radar.json` in the notebook.
 - `scripts/agent.sh` starts a project agent: it runs `claude -p` headless in the project folder you give it, with a brief from
   the notebook, and logs to `status/logg/` in the notebook. Agents are only started when you ask a skill to start one.
+  Each run writes its process id to `status/kor/<task>.pid`, so Radar and `/rooflow-doctor` can tell a dead agent from a running one.
   The agent runs with `--permission-mode auto` by default (`acceptEdits` on request), so it can edit files and run commands
   in that project folder without asking for each step, within Claude Code's own auto-mode rules.
 - `scripts/backup.js` runs only with backup type `folder`, from the morning, handover and friday skills: it commits the notebook

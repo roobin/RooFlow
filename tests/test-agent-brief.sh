@@ -37,6 +37,12 @@ printf '{}' > "$DIRROOT/home/.claude.json"
 HOME="$DIR/$DIRROOT/home" USERPROFILE="$DIR/$DIRROOT/home" bash scripts/agent.sh "$DIRROOT/with.md" "$DIR/$DIRROOT/project-a" sonnet auto >/dev/null 2>&1
 ok $? "agent.sh: a second run of the same brief (its old log has a result line) succeeds"
 grep -q hasTrustDialogAccepted "$DIRROOT/home/.claude.json"; ok $? "trustAgentFolders: true writes the trust entry (to the temporary HOME only)"
+[ "$(grep -c '"type":"result"' "$DIRROOT/root/status/logg/with.jsonl")" = 2 ]; ok $? "agent.sh: the log is appended to, the first run's result line is still there"
+grep -q '"slug":"with"' "$DIRROOT/root/status/kor/with.pid" && grep -q '"end":"' "$DIRROOT/root/status/kor/with.pid" && grep -q '"code":0' "$DIRROOT/root/status/kor/with.pid"
+ok $? "agent.sh: status/kor/with.pid holds the run with end and exit code"
+printf '# H\n---\nDo it.\n' > "$DIRROOT/2026-12-01-alpha-fix.md"
+bash scripts/agent.sh "$DIRROOT/2026-12-01-alpha-fix.md" "$DIR/$DIRROOT/project-a" sonnet auto >/dev/null 2>&1
+[ -f "$DIRROOT/root/status/kor/alpha-fix.pid" ]; ok $? "agent.sh: the pid file is named after the status slug (the brief's name without the date)"
 
 # A "claude" that answers nothing (the desktop app on PATH did that): ERROR and exit 1, not a silent success.
 printf '#!/usr/bin/env bash\nexit 0\n' > "$DIRROOT/silent-claude.sh"
@@ -53,6 +59,8 @@ CODE=$?
 printf '{"format":1,"claudeCli":"%s"}\n' "$DIR/$DIRROOT/fake-claude.sh" > "$DIRROOT/root/rooflow.json"
 bash scripts/agent-resume.sh "$DIRROOT/root/status/logg/with.jsonl" "$DIR/$DIRROOT/project-a" "go on" >/dev/null 2>&1
 ok $? "agent-resume.sh: a resume that adds a result line succeeds"
+[ "$(grep -c '"type":"result"' "$DIRROOT/root/status/logg/with.jsonl")" = 2 ]; ok $? "agent-resume.sh: the log is appended to"
+grep -q '"code":0' "$DIRROOT/root/status/kor/with.pid"; ok $? "agent-resume.sh: the pid file is written and ended too"
 
 # A project whose category has machine lives on another computer: agent.sh and agent-resume.sh refuse it before the CLI runs.
 mkdir -p "$DIRROOT/Far-Away"

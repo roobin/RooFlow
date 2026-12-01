@@ -62,4 +62,17 @@ function medLas(fil, fn, vanta, gammalt) {
   }
 }
 
-module.exports = { medLas, tagLas, VANTA_MS, GAMMALT_MS };
+// Does the process live? process.kill(pid, 0) sends no signal, it only asks. EPERM means it lives but belongs to someone else.
+// A pid from Git Bash must be the Windows pid (/proc/$$/winpid), not $$: Node only sees Windows pids.
+function lever(pid) {
+  const n = Number(pid);
+  if (!Number.isInteger(n) || n <= 0) return false;
+  try {
+    process.kill(n, 0);
+    return true;
+  } catch (e) {
+    return e.code === 'EPERM';
+  }
+}
+
+module.exports = { medLas, tagLas, lever, VANTA_MS, GAMMALT_MS };

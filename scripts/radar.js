@@ -22,6 +22,7 @@ const inbox = require('./inbox');
 const { hashRad } = require('./lines');
 const { faltUrRapport } = require('./journal');
 const { requireRoot, loadConfig } = require('./root');
+const { korStatus } = require('./agent-run.cjs');
 
 // Version of status/radar.json. Raise it when a field changes shape; the panel mod warns about an unknown number.
 const FORMAT = 1;
@@ -60,6 +61,7 @@ const TEXT = {
     promised: 'PROMISED', recipientMissing: '(recipient missing)', noPromises: 'no open promises',
     waiting: 'WAITING', inMotion: 'IN MOTION', unreported: 'unreported', noAgent: 'no agent running',
     dead: (n) => `(${n} subagent${n === 1 ? '' : 's'} without "done" for over 12 h not counted)`,
+    agentGone: 'agent gone',
     stalled: 'STALLED', lastTouched: 'last touched', status: 'status',
     inbox: 'INBOX', oldest: 'oldest', parked: 'parked', cut: '(cut at 40 lines)',
   },
@@ -72,6 +74,7 @@ const TEXT = {
     promised: 'LOVAT', recipientMissing: '(mottagare saknas)', noPromises: 'inga öppna löften',
     waiting: 'VÄNTAR', inMotion: 'RÖR SIG', unreported: 'orapporterad', noAgent: 'ingen agent kör',
     dead: (n) => `(${n} underagent${n === 1 ? '' : 'er'} utan "done" i över 12 h räknas inte)`,
+    agentGone: 'agenten borta',
     stalled: 'STÅR STILL', lastTouched: 'senast rörd', status: 'status',
     inbox: 'INKORG', oldest: 'äldsta', parked: 'bordlagda', cut: '(kapad vid 40 rader)',
   },
@@ -550,7 +553,8 @@ function vantarPer(rorSig) {
 
 // Agents running now, for the band: the status file's state is running and Updated is within the last KOR_NU_MS.
 // Quiet agents (older) do not count, but stay in IN MOTION. An agent that waits for something (Needs) counts as waiting,
-// not running: `vantande` holds their slugs, so the band and the panel never count one agent twice.
+// not running: `vantande` holds their slugs, so the band and the panel never count one agent twice. An agent whose run is
+// gone (agent-run.cjs) is in `vantande` too: it does not run.
 function korNuNamn(statusHuvud, nu, vantande = new Set()) {
   const namn = [];
   for (const [slug, h] of statusHuvud) {
@@ -591,6 +595,7 @@ function samla(nu) {
 
   // IN MOTION: one line per project. The status file's state wins; subagents and sessions fill in.
   const rorSig = new Map();
+  const bortaSlugs = new Set();
   for (const [slug, h] of statusHuvud) {
     if (!['kör', 'frågar', 'fast'].includes(h.lage)) continue;
     const upp = lokaltDatum(h.uppdaterad);
@@ -607,16 +612,21 @@ function samla(nu) {
     if (behover && vantarKategori(behover) === 'beslut' && !oppna.some((b) => b.id.toUpperCase() === behover.toUpperCase())) behover = '';
     // Agents rarely rewrite the state once the decision is made; with no Needs and no open B-id they wait for nothing.
     if (h.lage === 'frågar' && !fragaId && !behover) continue;
+    // The status file says running, but the run's pid file (agent.sh) says the run ended or its process is gone: stuck.
+    const kor = h.lage === 'kör' ? korStatus(ROOT, slug) : { status: '' };
+    const borta = kor.status === 'borta';
+    if (borta) bortaSlugs.add(slug);
     rorSig.set(slug, {
       slug,
       vad: h.gorNu,
-      lage: behover ? `väntar: ${behover}` : tyst ? `tyst ${alder(h.uppdaterad, nu)}` : h.lage === 'frågar' ? `frågar ${fragaId || ''}`.trim() : h.lage,
+      lage: behover ? `väntar: ${behover}` : borta ? `fast (${T.agentGone}, pid ${kor.pid})` : tyst ? `tyst ${alder(h.uppdaterad, nu)}` : h.lage === 'frågar' ? `frågar ${fragaId || ''}`.trim() : h.lage,
       sedan: h.uppdaterad,
       gorNu: h.gorNu,
       modell: '',
       // The project key (rooflow.json) for the /restart <project> button: the Project: line, otherwise the slug's first part.
       projekt: String(h.projekt || slug).trim().toLowerCase().split(/[\s-]/)[0],
       ...(h.agare ? { agare: h.agare } : {}),
+      ...(borta ? { borta: true } : {}),
       ...(behover ? { behover, vantarPa: vantarKategori(behover) } : {}),
     });
   }
@@ -707,7 +717,7 @@ function samla(nu) {
     loften,
     vantar,
     rorSig: [...rorSig.values()].map((r) => ({ ...r, namn: projektNamn(r.slug, register) })),
-    korNu: korNuNamn(statusHuvud, nu, new Set([...rorSig.values()].filter((r) => r.behover).map((r) => r.slug))),
+    korNu: korNuNamn(statusHuvud, nu, new Set([...[...rorSig.values()].filter((r) => r.behover).map((r) => r.slug), ...bortaSlugs])),
     doda,
     starStill,
     inkorg,

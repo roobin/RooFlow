@@ -78,19 +78,26 @@ fi
 NAME="$(basename "$PROMPTFILE" .md)"
 LOG="$ROOT/status/logg/${NAME}.jsonl"
 mkdir -p "$ROOT/status/logg"
+# A pid file per run (status/kor/<slug>.pid) lets Radar and doctor see an agent that died while its status file says running.
+# The Windows pid, since Node checks it; $$ is only Git Bash's own number.
+RUNPID="$(cat /proc/$$/winpid 2>/dev/null || echo $$)"
+SLUG="$(node -e 'process.stdout.write(require(process.argv[1]).slugAv(process.argv[2]))' "$DIR/agent-run.cjs" "$NAME")"
+ROOFLOW_ROOT="$ROOT" node "$DIR/agent-run.cjs" start "$SLUG" "$RUNPID" "$LOG" "$FOLDER"
+trap 'ROOFLOW_ROOT="$ROOT" node "$DIR/agent-run.cjs" end "$SLUG" "$RUNPID" "$?" || true' EXIT
 
 cd "$FOLDER"
 echo "Starting agent in $FOLDER ($MODEL, $MODE). Log: $LOG"
 # A run that writes no "type":"result" line to the log gave no answer: the CLI died or was not the CLI.
-# The log is written anew below (>), so a line from an earlier run with the same brief does not count.
-RESULT_BEFORE=0
+# The log is appended to (>>), never overwritten: an earlier run with the same brief stays readable, and only result lines
+# added by this run count.
+RESULT_BEFORE="$(grep -c '"type":"result"' "$LOG" 2>/dev/null || true)"
 STATUS=0
 "$CLAUDE" "$PROMPT" \
   -p --verbose --output-format stream-json \
   --model "$MODEL" \
   --permission-mode "$MODE" \
   --add-dir "$ROOT" \
-  > "$LOG" 2>&1 || STATUS=$?
+  >> "$LOG" 2>&1 || STATUS=$?
 # The journal is written even when the run failed: without a REPORT in the final answer the row becomes "unreported".
 ROOFLOW_ROOT="$ROOT" node "$DIR/journal.js" "$LOG" "$NAME" || true
 RESULT_AFTER="$(grep -c '"type":"result"' "$LOG" 2>/dev/null || true)"

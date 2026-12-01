@@ -50,6 +50,14 @@ else
 fi
 [ -n "$SID" ] || { echo "Found no session_id" >&2; exit 1; }
 
+NAME="$(basename "$LOG" .jsonl)"
+# A pid file per run (status/kor/<slug>.pid) lets Radar and doctor see an agent that died while its status file says running.
+# The Windows pid, since Node checks it; $$ is only Git Bash's own number.
+RUNPID="$(cat /proc/$$/winpid 2>/dev/null || echo $$)"
+SLUG="$(node -e 'process.stdout.write(require(process.argv[1]).slugAv(process.argv[2]))' "$DIR/agent-run.cjs" "$NAME")"
+ROOFLOW_ROOT="$ROOT" node "$DIR/agent-run.cjs" start "$SLUG" "$RUNPID" "$LOG" "$FOLDER"
+trap 'ROOFLOW_ROOT="$ROOT" node "$DIR/agent-run.cjs" end "$SLUG" "$RUNPID" "$?" || true' EXIT
+
 cd "$FOLDER"
 echo "Continuing session $SID in $FOLDER ($MODEL). Log: $LOG"
 EXTRA=()
@@ -66,7 +74,7 @@ STATUS=0
   "${EXTRA[@]}" \
   >> "$LOG" 2>&1 || STATUS=$?
 # The same journal row agent.sh writes: without a REPORT in the final answer it becomes "unreported", so Radar sees the run.
-ROOFLOW_ROOT="$ROOT" node "$DIR/journal.js" "$LOG" "$(basename "$LOG" .jsonl)" || true
+ROOFLOW_ROOT="$ROOT" node "$DIR/journal.js" "$LOG" "$NAME" || true
 RESULT_AFTER="$(grep -c '"type":"result"' "$LOG" 2>/dev/null || true)"
 if [ "${RESULT_AFTER:-0}" -le "${RESULT_BEFORE:-0}" ]; then
   echo "ERROR: the agent gave no result (no new \"type\":\"result\" line in $LOG, exit code $STATUS). Is '$CLAUDE' the Claude Code CLI?" >&2

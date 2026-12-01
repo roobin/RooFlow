@@ -99,8 +99,8 @@ out with everything in it. The owner adds it by hand; mention it once when the n
 notebook with git? Nothing leaves this computer; it is not a backup." After a yes: `git init` and the `.gitignore` below. Without a
 repository nothing in the notebook is committed: the `handover` skill commits only when the notebook is a repository.
 
-The notebook's `.gitignore` holds `status/logg/` (run logs can hold secrets), `status/radar.json`, `status/radar-forra.json` and
-`radar.md`. If a `.gitignore` exists, show the missing lines and add them only after a yes.
+The notebook's `.gitignore` holds `status/logg/` (run logs can hold secrets), `status/radar.json`, `status/radar-forra.json`,
+`status/kor/` (one pid file per agent run) and `radar.md`. If a `.gitignore` exists, show the missing lines and add them only after a yes.
 
 ### Running the backup
 

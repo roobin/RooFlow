@@ -17,6 +17,7 @@ const register = require('./register');
 const { hittaClaude, windowsSokvag } = require('./claude-cli');
 const { requireRoot, loadConfig } = require('./root');
 const pluginInstall = require('./plugin-install');
+const { korStatus } = require('./agent-run.cjs');
 
 const MIN = 60 * 1000;
 const DAG = 24 * 60 * MIN;
@@ -34,6 +35,8 @@ const TEXT = {
     notStuck: (n) => `no status files stuck on running for over 24 h (${n} status files with a header)`,
     oldAsking: (n, lista) => `${n} status file(s) say asking for over 7 days with no Needs and no open B-id: ${lista}`,
     noOldAsking: 'no old asking states without Needs or an open B-id',
+    gone: (n, lista) => `${n} status file(s) say running, but the run's process is gone or the run has ended (status/kor/*.pid): ${lista}. Set State to done or stuck, or start the agent again`,
+    noGone: 'no status file says running for a run whose process is gone',
     noJournal: 'no status/journal.jsonl yet (no runs to check)',
     noId: '(no id)',
     unreported: (n, lista) => `${n} unreported runs in the last 7 days: ${lista}`,
@@ -87,6 +90,8 @@ const TEXT = {
     notStuck: (n) => `inga statusfiler har fastnat på running i över 24 h (${n} statusfiler med huvud)`,
     oldAsking: (n, lista) => `${n} statusfil(er) säger asking i över 7 dagar utan Needs och utan öppet B-id: ${lista}`,
     noOldAsking: 'inga gamla asking-lägen utan Needs eller öppet B-id',
+    gone: (n, lista) => `${n} statusfil(er) säger running, men körningens process är borta eller körningen har slutat (status/kor/*.pid): ${lista}. Sätt State till done eller stuck, eller starta agenten igen`,
+    noGone: 'ingen statusfil säger running för en körning vars process är borta',
     noJournal: 'ingen status/journal.jsonl än (inga körningar att kontrollera)',
     noId: '(inget id)',
     unreported: (n, lista) => `${n} orapporterade körningar de senaste 7 dagarna: ${lista}`,
@@ -203,6 +208,7 @@ function statusfiler(besluten) {
   const oppna = besluten.oppna;
   let fastKor = [];
   let gammalFraga = [];
+  const borta = [];
   let antal = 0;
   for (const rel of lista('status', '.md')) {
     const slug = path.basename(rel, '.md');
@@ -211,6 +217,10 @@ function statusfiler(besluten) {
     if (!h.lage) continue;
     antal++;
     const upp = lokaltDatum(h.uppdaterad);
+    if (h.lage === 'kör') {
+      const k = korStatus(ROT, slug);
+      if (k.status === 'borta') borta.push(`${slug} (pid ${k.pid})`);
+    }
     if (h.lage === 'kör' && upp && NU - upp > DAG) fastKor.push(`${slug} (${Math.round((NU - upp) / DAG * 10) / 10} d)`);
     if (h.lage === 'frågar' && upp && NU - upp > 7 * DAG && !h.behover) {
       const harB = oppna.some((b) => (b.uppdrag && b.uppdrag.toLowerCase() === slug) || (!b.uppdrag && b.projekt && b.projekt.toLowerCase().includes(slug)));
@@ -221,6 +231,8 @@ function statusfiler(besluten) {
   else ok(T.notStuck(antal));
   if (gammalFraga.length) varna(T.oldAsking(gammalFraga.length, gammalFraga.join(', ')));
   else ok(T.noOldAsking);
+  if (borta.length) varna(T.gone(borta.length, borta.join(', ')));
+  else ok(T.noGone);
 }
 
 // 4. journal
