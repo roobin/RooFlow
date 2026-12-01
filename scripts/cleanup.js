@@ -1,4 +1,5 @@
-// Cleanup: moves old finished things out of the notebook into archive/cleaned-YYYY-MM/.
+// Cleanup: moves old finished things out of the notebook into archive/cleaned-YYYY-MM/, and old lines of
+// status/journal.jsonl and status/subagents.jsonl into archive/journal-YYYY-MM.jsonl and archive/subagents-YYYY-MM.jsonl.
 // Never deletes. Every move is logged in archive/cleanup-log.jsonl so it can be restored.
 //
 //   node scripts/cleanup.js                       dry run: lists, changes nothing
@@ -18,6 +19,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const fmt = require('./format');
 const { requireRoot } = require('./root');
+const { hashRad } = require('./lines');
 
 // The rules (days before something is moved).
 const REGLER = {
@@ -26,6 +28,9 @@ const REGLER = {
   briefs: { dagar: 30 },
   skisser: { dagar: 60, anteckningarDagar: 30 },
   inbox: { dagar: 30 },
+  // Lines in journal.jsonl and subagents.jsonl from before last month. Kept whatever their age: the last `senaste` (Radar's
+  // list of agents) and, in the journal, the last `perProjekt` per project (Radar's reports per project).
+  rotera: { senaste: 12, perProjekt: 3 },
 };
 const RADBUDGET = 36;
 const DAG_MS = 86400000;
@@ -220,7 +225,123 @@ function planera(rot, nu, sparade) {
       }
     }
   }
+
+  plan.push(...planeraRotation(rot, nu));
   return plan;
+}
+
+// The month a jsonl line belongs to ('YYYY-MM'), or '' when its time cannot be read (such a line is never moved).
+function radManad(tidText) {
+  const m = String(tidText || '').match(/^(\d{4}-\d{2})-\d{2}/);
+  return m ? m[1] : '';
+}
+
+// rotate: one plan item per file and month, { regel, fran, till, manad, rader (line numbers) }.
+// Lines from before last month move; the current and the last month stay, so readers that look back 14 days keep their lines.
+function planeraRotation(rot, nu) {
+  const d = new Date(nu);
+  const forra = new Date(d.getFullYear(), d.getMonth() - 1, 1);
+  const grans = `${forra.getFullYear()}-${pad2(forra.getMonth() + 1)}`;
+  const plan = [];
+  const arkiv = fmt.filnamn(rot, 'arkiv');
+  const underagenter = fmt.filnamn(rot, 'underagenter');
+  const filer = [
+    { rel: 'status/journal.jsonl', namn: 'journal', tolka: (o) => { const j = fmt.journalRad(o); return { tid: j.tid, nyckel: null, projekt: j.projekt }; } },
+    { rel: underagenter, namn: path.basename(underagenter, '.jsonl'), tolka: (o) => { const u = fmt.underagentRad(o); return { tid: u.tid, nyckel: o.id ? String(o.id) : null, projekt: u.projekt }; } },
+  ];
+  for (const fil of filer) {
+    const text = las(path.join(rot, fil.rel));
+    if (!text) continue;
+    const rader = text.split(/\r?\n/);
+    // A post is one journal line, or all lines of one subagent id (its start and done move together).
+    const poster = [];
+    const perNyckel = new Map();
+    rader.forEach((rad, i) => {
+      if (!rad.trim()) return;
+      let o;
+      try { o = JSON.parse(rad); } catch { return; }
+      if (!o || typeof o !== 'object') return;
+      const t = fil.tolka(o);
+      if (t.nyckel && perNyckel.has(t.nyckel)) { perNyckel.get(t.nyckel).rader.push(i); return; }
+      const post = { rader: [i], manad: radManad(t.tid), projekt: t.projekt || '' };
+      if (t.nyckel) perNyckel.set(t.nyckel, post);
+      poster.push(post);
+    });
+    const behall = new Set(poster.slice(-REGLER.rotera.senaste));
+    if (fil.namn === 'journal') {
+      const perProjekt = new Map();
+      for (let i = poster.length - 1; i >= 0; i--) {
+        const n = perProjekt.get(poster[i].projekt) || 0;
+        if (n < REGLER.rotera.perProjekt) behall.add(poster[i]);
+        perProjekt.set(poster[i].projekt, n + 1);
+      }
+    }
+    const perManad = new Map();
+    for (const p of poster) {
+      if (behall.has(p) || !p.manad || p.manad >= grans) continue;
+      if (!perManad.has(p.manad)) perManad.set(p.manad, []);
+      perManad.get(p.manad).push(...p.rader);
+    }
+    for (const [manad, nr] of [...perManad].sort()) {
+      plan.push({ regel: 'rotera', fran: fil.rel, till: `${arkiv}/${fil.namn}-${manad}.jsonl`, manad, rader: nr.sort((a, b) => a - b) });
+    }
+  }
+  return plan;
+}
+
+// Moves the planned lines: appended to the month's archive file, removed from the source. One log row per file and month,
+// with a short hash per line so --restore can take exactly those lines back.
+function rotera(rot, plan, tid, sparade) {
+  const gjort = [];
+  const rorda = [];
+  const perFil = new Map();
+  for (const f of plan.filter((x) => x.regel === 'rotera')) {
+    if (!perFil.has(f.fran)) perFil.set(f.fran, []);
+    perFil.get(f.fran).push(f);
+  }
+  for (const [fran, poster] of perFil) {
+    try {
+      const text = las(path.join(rot, fran));
+      const eol = eolAv(text);
+      const rader = text.split(/\r?\n/);
+      const bort = new Set();
+      for (const f of poster) {
+        const flyttas = f.rader.map((i) => rader[i]);
+        const mal = path.join(rot, f.till);
+        const fore = las(mal);
+        skriv(mal, (fore && !/\n$/.test(fore) ? fore + eol : fore) + flyttas.join(eol) + eol);
+        f.rader.forEach((i) => bort.add(i));
+        gjort.push({ time: tid, from: fran, to: f.till, rule: 'rotate', count: flyttas.length, hashes: flyttas.map(hashRad) });
+        // An untracked source (the owner keeps it out of git) gives an untracked archive file too: neither goes into git.
+        if (sparade.has(fran)) rorda.push(f.till);
+      }
+      skriv(path.join(rot, fran), rader.filter((_, i) => !bort.has(i)).join(eol));
+      if (sparade.has(fran)) rorda.push(fran);
+    } catch (e) {
+      console.error('skipped rotating ' + fran + ': ' + e.message);
+    }
+  }
+  return { gjort, rorda };
+}
+
+// Takes rotated lines back from the month's archive file and puts them first in the source file (they are its oldest lines).
+function restoreRotation(rot, p) {
+  const arkiv = path.join(rot, p.to);
+  const arkText = las(arkiv);
+  const eol = eolAv(arkText || '\n');
+  const kvar = new Map();
+  for (const h of p.hashes || []) kvar.set(h, (kvar.get(h) || 0) + 1);
+  const tillbaka = [];
+  const stannar = [];
+  for (const rad of arkText.split(/\r?\n/)) {
+    const h = rad.trim() ? hashRad(rad) : '';
+    if (h && kvar.get(h) > 0) { tillbaka.push(rad); kvar.set(h, kvar.get(h) - 1); } else stannar.push(rad);
+  }
+  if (!tillbaka.length) throw new Error('the lines are not in ' + p.to);
+  skriv(arkiv, stannar.join(eol));
+  const kalla = path.join(rot, p.from);
+  skriv(kalla, tillbaka.join(eol) + eol + las(kalla));
+  return tillbaka.length;
 }
 
 function arUtom(post, utom) {
@@ -285,6 +406,7 @@ function kor(rot, plan, anvandGit, sparade) {
       (inboxPerManad[m] = inboxPerManad[m] || []).push(f);
       continue;
     }
+    if (f.regel === 'rotera') continue;
     const till = manadsmapp(rot, manad) + '/' + f.fran;
     try {
       const spar = flyttaFil(rot, f.fran, till, sparade, anvandGit);
@@ -304,6 +426,9 @@ function kor(rot, plan, anvandGit, sparade) {
       console.error('skipped inbox rows: ' + e.message);
     }
   }
+  const rot1 = rotera(rot, plan, tid, sparade);
+  gjort.push(...rot1.gjort);
+  rorda.push(...rot1.rorda);
   laggTillLogg(rot, gjort);
   if (gjort.length) rorda.push(fmt.filnamn(rot, 'arkiv') + '/cleanup-log.jsonl');
   return { gjort, rorda, manad };
@@ -336,6 +461,12 @@ function aterstallDar(rot, villkor, anvandGit, sparade) {
   const rorda = [];
   for (const p of kvar.reverse()) {
     try {
+      if (p.rule === 'rotate') {
+        const antal = restoreRotation(rot, p);
+        gjort.push({ time: tid, from: p.to, to: p.from, rule: 'restore', of: p.time, count: antal });
+        rorda.push(p.from, p.to);
+        continue;
+      }
       if (p.rule === 'inbox') {
         restoreInboxRow(rot, p);
         gjort.push({ time: tid, from: p.to, to: p.from, rule: 'restore', of: p.time, line: p.line });
@@ -385,7 +516,7 @@ function restoreInboxRow(rot, p) {
 function committa(rot, rorda, meddelande) {
   const unika = [...new Set(rorda)].filter((p) => fs.existsSync(path.join(rot, p)) || git(rot, ['ls-tree', 'HEAD', '--', p]).trim() !== '');
   // New or changed files the cleaner wrote itself (inbox, archive files, the log) must be staged first.
-  const ejIndex = unika.filter((p) => fs.existsSync(path.join(rot, p)) && /(^|\/)(inbox[^/]*\.md|cleanup-log\.jsonl)$/.test(p));
+  const ejIndex = unika.filter((p) => fs.existsSync(path.join(rot, p)) && /(^|\/)(inbox[^/]*\.md|cleanup-log\.jsonl|(journal|subagents|underagenter)(-\d{4}-\d{2})?\.jsonl)$/.test(p));
   if (ejIndex.length) git(rot, ['add', '--', ...ejIndex]);
   git(rot, ['commit', '-q', '-m', meddelande, '--', ...unika]);
 }
@@ -396,6 +527,7 @@ const RUBRIK = {
   briefs: 'briefs, old tasks',
   skisser: 'skisser, old and unmentioned',
   inbox: 'inbox.md, finished rows',
+  rotera: 'journal and subagents, lines from before last month',
 };
 
 function visa(plan, allt) {
@@ -408,7 +540,8 @@ function visa(plan, allt) {
   for (const r of namn) {
     const lista = grupper[r];
     console.log(`${RUBRIK[r]} (${lista.length}):`);
-    lista.slice(0, perRegel).forEach((f) => console.log('  ' + (f.regel === 'inbox' ? f.text.split('\n')[0].trim().slice(0, 70) : f.fran)));
+    const rad = (f) => (f.regel === 'inbox' ? f.text.split('\n')[0].trim().slice(0, 70) : f.regel === 'rotera' ? `${f.fran} -> ${f.till} (${f.rader.length} lines)` : f.fran);
+    lista.slice(0, perRegel).forEach((f) => console.log('  ' + rad(f)));
     if (lista.length > perRegel) console.log(`  … and ${lista.length - perRegel} more`);
   }
 }
