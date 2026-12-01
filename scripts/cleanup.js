@@ -113,7 +113,7 @@ function oppnaBeslut(rot) {
 
 // The status file header: { lage (kör|frågar|klar|fast), uppdaterad (ms) }, or null if there is no header.
 function statusHuvud(rot, rel) {
-  const rader = las(path.join(rot, rel)).split(/\r?\n/).slice(0, 6);
+  const rader = las(path.join(rot, rel)).split(/\r?\n/).slice(0, 10);
   let lage = null;
   let uppd = null;
   for (const r of rader) {

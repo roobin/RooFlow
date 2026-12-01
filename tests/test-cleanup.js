@@ -35,6 +35,8 @@ try {
   w('status/old.md', huvud('done', 20));
   w('status/old-sv.md', `Läge: klar\nGör nu: x\nUppdaterad: ${dagStr(20)} 10:00\n`);
   w('status/new.md', huvud('done', 2));
+  // The full header with Owner: Updated is the seventh line.
+  w('status/old-owner.md', `State: done\nDoing: x\nNeeds: x\nTask: old-owner\nProject: p\nOwner: Alice\nUpdated: ${dagStr(20)} 10:00\n`);
   w('status/project-a.md', huvud('done', 40));
   w('status/named.md', huvud('done', 40));
   w('status/decided-named.md', huvud('done', 40));
@@ -68,7 +70,7 @@ try {
   sh('commit', '-q', '-m', 'start');
 
   const torr = clean();
-  ['status/old.md', 'status/old-sv.md', 'status/decided-named.md', 'status/logg/2026-01-01-finished.jsonl', 'briefs/2026-01-01-old.md',
+  ['status/old.md', 'status/old-sv.md', 'status/old-owner.md', 'status/decided-named.md', 'status/logg/2026-01-01-finished.jsonl', 'briefs/2026-01-01-old.md',
     'briefs/no-date.md', 'skisser/old.html', 'skisser/named-in-old-note.html', 'old done'].forEach((t) => ok(torr.includes(t), 'dry run lists ' + t));
   ['status/new.md', 'status/running.md', 'status/project-a.md', 'status/named.md', 'status/named-handover.md', 'status/no-header.md', 'status/_template.md',
     'unfinished', '2026-01-03-running', '-fresh.', 'named-brief', 'active', 'skisser/fresh.html', 'named/a.png', 'other.html', 'old but not done', 'new done',
@@ -92,7 +94,7 @@ try {
   const inboxArk = lasf(`archive/inbox-${dagStr(60).slice(0, 7)}.md`);
   ok(inboxArk.includes('old done') && inboxArk.includes('continuation'), 'the inbox row lands in the monthly archive');
   const logg = lasf('archive/cleanup-log.jsonl').trim().split('\n').map((r) => JSON.parse(r));
-  ok(logg.length === 6 && logg.every((p) => p.time && p.from && p.to && p.rule), 'the log has one row per move (' + logg.length + ')');
+  ok(logg.length === 7 && logg.every((p) => p.time && p.from && p.to && p.rule), 'the log has one row per move (' + logg.length + ')');
   ok(sh('ls-files', mapp).includes('status/old.md'), 'tracked file moved with git mv');
 
   clean('--bring-back', 'old');
