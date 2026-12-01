@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 # Starts a project agent headless (claude -p) in the project's folder, in auto mode, log to file.
-# Usage: scripts/agent.sh <promptfile> <projectfolder> [model] [permission-mode]
+# Usage: scripts/agent.sh <promptfile> <projectfolder> [model] [permission-mode] [--worktree]
 #   promptfile      file in briefs/: everything under the first "---" is sent as the prompt
 #   projectfolder   e.g. /path/to/project-a
 #   model           sonnet (default) | opus | haiku
 #   permission-mode auto (default) | acceptEdits
+#   --worktree      run in a git worktree of its own, on a branch of its own (scripts/worktree.cjs). The same as the line
+#                   "Worktree: yes" above "---" in the brief; "Branch: <name>" and "Base: <branch>" there set the branch
+#                   and what it starts from. Without it the agent works in the project folder as before.
 #
 # Run it from the RooFlow session with the Bash tool and run_in_background: true. The log goes to
 # <root>/status/logg/<name>.jsonl (stream-json). The last line is the result.
-# Exit 3: the project lives on another computer. Exit 4: another agent already runs in the same project folder.
+# Exit 3: the project lives on another computer. Exit 4: another agent already runs in the same project folder (with a
+# worktree: in the same worktree, that is on the same task).
 #
 # Settings (rooflow.json): "claudeCli" (path to the claude CLI; without it scripts/claude-cli.js finds the CLI) and
 # "trustAgentFolders" (true: mark the project folder as trusted in ~/.claude.json, default false).
@@ -22,6 +26,12 @@
 set -euo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WORKTREE=""
+ARGS=()
+for a in "$@"; do
+  if [ "$a" = "--worktree" ]; then WORKTREE="yes"; else ARGS+=("$a"); fi
+done
+set -- "${ARGS[@]}"
 PROMPTFILE="${1:?promptfile missing}"
 FOLDER="${2:?project folder missing}"
 MODEL="${3:-sonnet}"
@@ -31,6 +41,13 @@ MODE="${4:-auto}"
 # (a brief without --- once started no agent, and the error was invisible behind a pipe).
 if grep -q '^---$' "$PROMPTFILE"; then
   PROMPT="$(sed -n '/^---$/,$p' "$PROMPTFILE" | tail -n +2)"
+  # The header (above ---) may ask for a worktree: "Worktree: yes", with "Branch:" and "Base:" optional.
+  HEADER="$(sed '/^---$/,$d' "$PROMPTFILE")"
+  header() { printf '%s
+' "$HEADER" | sed -n "s/^$1:[[:space:]]*//Ip" | head -1 | tr -d '' | sed 's/[[:space:]]*$//'; }
+  case "$(header Worktree | awk '{print tolower($1)}')" in yes|true|ja) WORKTREE="yes" ;; esac
+  WT_BRANCH="$(header Branch | awk '{print $1}')"
+  WT_BASE="$(header Base | awk '{print $1}')"
 else
   PROMPT="$(cat "$PROMPTFILE")"
   echo "Note: no '---' line in $PROMPTFILE, the whole file is used as the prompt." >&2
@@ -77,6 +94,22 @@ if(!(j.projects[k]||{}).hasTrustDialogAccepted){
 fi
 
 NAME="$(basename "$PROMPTFILE" .md)"
+# With a worktree the agent runs there, and the folder lock is the worktree's: agents on other tasks in the same
+# repository run at the same time. The runner tells the agent where it is and what to rebase on.
+MAIN=""
+if [ "$WORKTREE" = "yes" ]; then
+  WT="$(ROOFLOW_ROOT="$ROOT" node "$DIR/worktree.cjs" prepare "$FOLDER" "$NAME" "${WT_BRANCH:-}" "${WT_BASE:-}")" || exit 1
+  MAIN="$FOLDER"
+  FOLDER="$(printf '%s
+' "$WT" | sed -n 1p)"
+  BRANCH="$(printf '%s
+' "$WT" | sed -n 2p)"
+  BASE="$(printf '%s
+' "$WT" | sed -n 3p)"
+  PROMPT="Runner note: you run in a git worktree of $MAIN, in the folder $FOLDER, on the branch $BRANCH, made from $BASE. This note wins over a line in the task that says to work in $MAIN. Work and commit there. Before you finish, rebase on $BASE (git rebase $BASE) and write the branch in the REPORT. Do not merge into $BASE, do not push and do not remove the worktree: Tower does that.
+
+$PROMPT"
+fi
 LOG="$ROOT/status/logg/${NAME}.jsonl"
 mkdir -p "$ROOT/status/logg"
 # A pid file per run (status/kor/<slug>.pid) lets Radar and doctor see an agent that died while its status file says running.
@@ -85,7 +118,11 @@ RUNPID="$(cat /proc/$$/winpid 2>/dev/null || echo $$)"
 # agent-run.cjs drops a leading date itself, so the pid file gets the status file's name.
 SLUG="$NAME"
 # start also takes the project folder's lock: a second agent in the same folder is refused with exit 4 and a message.
-ROOFLOW_ROOT="$ROOT" node "$DIR/agent-run.cjs" start "$SLUG" "$RUNPID" "$LOG" "$FOLDER" || exit $?
+if [ -n "$MAIN" ]; then
+  ROOFLOW_ROOT="$ROOT" node "$DIR/agent-run.cjs" start "$SLUG" "$RUNPID" "$LOG" "$FOLDER" "$MAIN" "$BRANCH" "$BASE" || exit $?
+else
+  ROOFLOW_ROOT="$ROOT" node "$DIR/agent-run.cjs" start "$SLUG" "$RUNPID" "$LOG" "$FOLDER" || exit $?
+fi
 trap 'ROOFLOW_ROOT="$ROOT" node "$DIR/agent-run.cjs" end "$SLUG" "$RUNPID" "$?" "$FOLDER" || true' EXIT
 
 cd "$FOLDER"

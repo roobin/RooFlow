@@ -47,6 +47,24 @@ own notebook can have a local skill for sending the task there.
 owner that line and start nothing; a lock whose process has died is taken over by itself. Several agents in different folders
 are fine.
 
+**Several agents in one repository: a worktree each.** By default an agent works in the project folder and a second agent in
+the same folder waits its turn (the lock above). When two tasks touch different parts of the same repository and should run
+at the same time, put the line `Worktree: yes` in the brief's header (above `---`). `agent.sh` then makes a git worktree beside
+the project folder (`<folder>.worktrees/<task>`) on the branch `<first name>/<task>` (`Branch:` in the header overrides it,
+`Base:` names what it starts from; the default is the branch checked out in the project folder), starts the agent there and
+opens its prompt with a runner note: where it is, which branch, and to rebase on the base before it finishes.
+- Use it only when the tasks touch different parts of the repository. Two tasks in the same files queue as before: a merge
+  conflict costs more than the wait.
+- Reserve what both could take: when the project numbers its database migrations (DbUp scripts and the like), give each
+  brief its own number ("your migration is 014_..."), so two branches never both write 014.
+- Built files (compiled CSS, bundles) are not rebuilt or committed in the branch: say so in the brief. They are rebuilt on the
+  base branch after the merge, otherwise every branch conflicts in them.
+- **Tower merges**, after the owner's ok on the result: `node ${CLAUDE_PLUGIN_ROOT}/scripts/worktree.cjs merge <folder> <task>`
+  merges the branch into the branch checked out in the project folder (fast-forward when the agent rebased), removes the
+  worktree and deletes the branch. It never pushes. A conflict stops it with nothing changed: resume the agent
+  (`agent-resume.sh` continues in the worktree by itself) and ask it to rebase. Then rebuild the built files and commit them.
+  `worktree.cjs list <folder>` shows the worktrees, `worktree.cjs remove <folder> <task>` removes one whose branch is merged.
+
 **A private project** (`private` in its category) never goes to the team space: leave out the team line above even if the
 project is in `team.sharedRepos`.
 
@@ -65,7 +83,9 @@ Start it like this, instead of step 2:
 1. Steps 0 and 1 as above: bring back the archive, write the brief to `briefs/<date>-<project>-<topic>.md` with the agent
    contract pasted in.
 2. If the app offers `start_session` (`mcp__ccd_session__start_session`), call it with `initiation: "user_asked"`,
-   `context: "fresh"`, `cwd` = the project folder (absolute), `use_worktree: false` (the contract forbids a worktree),
+   `context: "fresh"`, `cwd` = the project folder (absolute), `use_worktree: false` (the app's worktree starts from the wrong
+   base; for a brief with `Worktree: yes` run `node ${CLAUDE_PLUGIN_ROOT}/scripts/worktree.cjs prepare <folder> <task>` first, use the
+   path it prints as `cwd` and write the runner note yourself: branch, base, rebase before finishing, Tower merges),
    `model` = the `agents` model, `title` = `[RUN] <Project> · <topic>`, `prompt` = the brief's text under `---`, word for word,
    `background` = two sentences (at least 80 characters): which project and notebook this is, that the task and the agent
    contract are in the prompt and that the status file in the notebook is its only channel, and `wake_when_done: true`.
@@ -108,6 +128,7 @@ Build the prompt from this template. Paste the whole of `${CLAUDE_PLUGIN_ROOT}/r
 # <Project>: <topic>
 
 Project: <slug>. Folder: <folder>. Model: <model>, auto. Written by the RooFlow notebook <date>.
+Worktree: yes      (only when the task should run in a worktree of its own; see above)
 
 ---
 You are an agent in the project <project>, folder <folder>, branch <branch>. Work directly in that folder on that branch.

@@ -3,7 +3,10 @@
 Varje agent som Tower startar får kontraktet i sin brief. Hela texten står i pluginets `rules/agent-contract.md`.
 Kort:
 
-- Arbeta i projektets mapp på den gren som är utcheckad. Ingen worktree, inget grenbyte.
+- Arbeta i projektets mapp på den gren som är utcheckad. Ingen egen worktree, inget grenbyte.
+- När briefen begär en worktree (`Worktree: yes` ovanför `---`) startar `agent.sh` agenten i en sådan, på en egen gren,
+  bredvid projektmappen (`<mapp>.worktrees/<uppdrag>`). Agenten arbetar där, rebasar mot basgrenen innan den slutar och skriver
+  grenen i rapporten. Tower mergar med `scripts/worktree.cjs merge`; inget pushas.
 - Committa när något fungerar, om mappen är ett git-repo. Pusha aldrig om uppdraget inte säger det.
 - Läs aldrig hemligheter.
 - Statusfilen `status/<uppdrag>.md` i anteckningsboken börjar med:

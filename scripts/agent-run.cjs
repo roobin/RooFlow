@@ -3,8 +3,11 @@
 // And one lock per project folder, status/kor/<folder>-<hash>.lock: two agents in the same folder would edit and commit
 // over each other, so a second one is refused while the first one's process lives.
 //
-//   node scripts/agent-run.cjs start <slug> <pid> <log> <folder>     takes the folder's lock (exit 4 when another agent
-//                                                                    holds it), then writes { pid, slug, folder, log, start }
+//   node scripts/agent-run.cjs start <slug> <pid> <log> <folder> [<main> <branch> <base>]
+//                                                                    takes the folder's lock (exit 4 when another agent
+//                                                                    holds it), then writes { pid, slug, folder, log, start }.
+//                                                                    With <main> the folder is a worktree of <main> on
+//                                                                    <branch> (scripts/worktree.cjs), kept as worktree
 //   node scripts/agent-run.cjs end <slug> <pid> <exit code> [folder] adds end and code, releases the lock (same pid only)
 //
 // <slug> is the brief's name without a leading date (the status file's name), <pid> the runner's Windows pid.
@@ -64,7 +67,7 @@ function korStatus(rot, slug, uppdaterad = '') {
 }
 
 // Returns '' when the run may start, otherwise why it may not.
-function start(rot, slug, pid, logg, mapp) {
+function start(rot, slug, pid, logg, mapp, wt = null) {
   const fil = pidFil(rot, slug);
   fs.mkdirSync(path.dirname(fil), { recursive: true });
   const lock = mapp ? lasFil(rot, mapp) : '';
@@ -78,7 +81,9 @@ function start(rot, slug, pid, logg, mapp) {
   }
   // The lock's path is kept in the pid file: at the end the runner stands in the project folder, so a relative folder
   // would resolve to another lock.
-  fs.writeFileSync(fil, JSON.stringify({ pid: Number(pid), slug: slugAv(slug), folder: mapp || '', log: logg || '', lock, start: tid() }) + '\n');
+  const rad = { pid: Number(pid), slug: slugAv(slug), folder: mapp || '', log: logg || '', lock, start: tid() };
+  if (wt && wt.main) rad.worktree = { path: mapp, main: wt.main, branch: wt.branch || '', base: wt.base || '' };
+  fs.writeFileSync(fil, JSON.stringify(rad) + '\n');
   return '';
 }
 
@@ -98,12 +103,13 @@ module.exports = { slugAv, pidFil, lasPid, korStatus, mappNyckel, lasFil };
 if (require.main === module) {
   const [cmd, slug, pid, ...rest] = process.argv.slice(2);
   if (!['start', 'end'].includes(cmd) || !slug || !pid) {
-    console.error('Usage: agent-run.cjs start <slug> <pid> <log> <folder> | end <slug> <pid> <exit code> [folder]');
+    console.error('Usage: agent-run.cjs start <slug> <pid> <log> <folder> [<main> <branch> <base>] | end <slug> <pid> <exit code> [folder]');
     process.exit(2);
   }
   const rot = requireRoot();
   if (cmd === 'start') {
-    const hinder = start(rot, slug, pid, rest[0], rest[1]);
+    const wt = rest[2] ? { main: rest[2], branch: rest[3], base: rest[4] } : null;
+    const hinder = start(rot, slug, pid, rest[0], rest[1], wt);
     if (hinder) {
       console.error(`ERROR: ${hinder}`);
       process.exit(4);

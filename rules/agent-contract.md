@@ -7,6 +7,10 @@ in a project's folder, started from the notebook or by the owner with a task.
 ## Working rules
 
 - Work directly in the project's folder on the branch that is checked out. Do not create a worktree and do not switch branch.
+- If the runner started you in a worktree (a "Runner note" opens your task), that worktree and its branch are your folder:
+  work and commit there. Before you finish, rebase on the base branch the note names (`git rebase <base>`); if the rebase
+  stops on a conflict you cannot settle, run `git rebase --abort` and say so under Blocked. Never merge into the base branch
+  and never remove the worktree: Tower merges.
 - Read the project's own `CLAUDE.md` first and follow it.
 - Commit when something works, if the folder is a git repository (never run `git init` yourself). Never push, unless the owner
   asked for it in this task.
@@ -71,6 +75,6 @@ Owner:      decisions needed, as B-ids, or "none"
 Promises:   only if something is new
 Blocked:    what, and what would solve it
 Next:       the first step of the next run
-Branch:     branch (checked out in which folder), published where
+Branch:     branch (checked out in which folder, or the worktree's branch and base), published where
 Tested:     what was tested and what was NOT tested
 ```

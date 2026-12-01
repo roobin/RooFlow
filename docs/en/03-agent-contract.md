@@ -2,7 +2,10 @@
 
 Every agent Tower starts gets the contract in its brief. The whole text is the plugin's `rules/agent-contract.md`. In short:
 
-- Work in the project's folder on the branch that is checked out. No worktree, no switching branch.
+- Work in the project's folder on the branch that is checked out. No worktree of its own, no switching branch.
+- When the brief asks for a worktree (`Worktree: yes` above `---`), `agent.sh` starts the agent in one, on a branch of its
+  own, beside the project folder (`<folder>.worktrees/<task>`). The agent works there, rebases on the base branch before it
+  finishes and writes the branch in the report. Tower merges with `scripts/worktree.cjs merge`; nothing is pushed.
 - Commit when something works, if the folder is a git repository. Never push unless the task says so.
 - Never read secrets.
 - The status file `status/<task>.md` in the notebook starts with:

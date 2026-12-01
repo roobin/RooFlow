@@ -56,8 +56,21 @@ NAME="$(basename "$LOG" .jsonl)"
 RUNPID="$(cat /proc/$$/winpid 2>/dev/null || echo $$)"
 # agent-run.cjs drops a leading date itself, so the pid file gets the status file's name.
 SLUG="$NAME"
+# A run that agent.sh started in a worktree goes on there, on the same branch, whatever folder was given: the session
+# belongs to the worktree's folder.
+WT="$(ROOFLOW_ROOT="$ROOT" node "$DIR/worktree.cjs" of "$SLUG" || true)"
+WT_PATH="$(printf '%s
+' "$WT" | sed -n 1p)"
 # start also takes the project folder's lock: a second agent in the same folder is refused with exit 4 and a message.
-ROOFLOW_ROOT="$ROOT" node "$DIR/agent-run.cjs" start "$SLUG" "$RUNPID" "$LOG" "$FOLDER" || exit $?
+if [ -n "$WT_PATH" ] && [ -d "$WT_PATH" ]; then
+  FOLDER="$WT_PATH"
+  ROOFLOW_ROOT="$ROOT" node "$DIR/agent-run.cjs" start "$SLUG" "$RUNPID" "$LOG" "$FOLDER"     "$(printf '%s
+' "$WT" | sed -n 4p)" "$(printf '%s
+' "$WT" | sed -n 2p)" "$(printf '%s
+' "$WT" | sed -n 3p)" || exit $?
+else
+  ROOFLOW_ROOT="$ROOT" node "$DIR/agent-run.cjs" start "$SLUG" "$RUNPID" "$LOG" "$FOLDER" || exit $?
+fi
 trap 'ROOFLOW_ROOT="$ROOT" node "$DIR/agent-run.cjs" end "$SLUG" "$RUNPID" "$?" "$FOLDER" || true' EXIT
 
 cd "$FOLDER"
