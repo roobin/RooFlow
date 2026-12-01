@@ -50,7 +50,7 @@ Licensed under the MIT License.
 ## Reference
 
 It is one plugin with three parts: scripts (`scripts/`), the Radar mod (`hooks/`) and the rules that Tower follows
-(`rules/rooflow.md`). Fourteen skills (`/morning`, `/decisions`, `/inbox`, `/ship` and others) drive the daily routines.
+(`rules/rooflow.md`). Fifteen skills (`/morning`, `/decisions`, `/inbox`, `/ship` and others) drive the daily routines.
 
 ## Words
 
@@ -77,20 +77,26 @@ It is one plugin with three parts: scripts (`scripts/`), the Radar mod (`hooks/`
   backup folder and a team space on a path exist, and runs `git remote get-url origin` in the notebook for a git backup; a git
   url on a server is never contacted. Read-only.
 - `scripts/radar.js` runs every five minutes while the mod is on. It reads the notebook, runs `git log` in the project
-  folders listed in the notebook, and writes `status/radar.json` in the notebook.
+  folders listed in the notebook, and writes `status/radar.json` in the notebook. In team mode with a git space it also pulls
+  the team space (`scripts/team.js pull`) at most every ten minutes.
 - `scripts/agent.sh` starts a project agent: it runs `claude -p` headless in the project folder you give it, with a brief from
   the notebook, and logs to `status/logg/` in the notebook. Agents are only started when you ask a skill to start one.
   Each run writes its process id to `status/kor/<task>.pid`, so Radar and `/rooflow-doctor` can tell a dead agent from a running one.
   The agent runs with `--permission-mode auto` by default (`acceptEdits` on request), so it can edit files and run commands
-  in that project folder without asking for each step, within Claude Code's own auto-mode rules.
+  in that project folder without asking for each step, within Claude Code's own auto-mode rules. When the brief asks for it
+  (`Worktree: yes`), `scripts/worktree.cjs` first makes a git worktree and a branch beside the project folder, and the agent runs
+  there; `worktree.cjs merge` merges it back on Tower's word and removes it. Nothing is pushed.
 - `scripts/backup.js` runs only with backup type `folder`, from the morning, handover and friday skills: it commits the notebook
   (if it is a git repository) and copies it to the folder you chose with `robocopy` (Windows), never deleting anything there.
 - A SessionStart hook (`scripts/session-rules.js`) adds the rules to the session, only when the session is in a notebook.
 - Optional, opened from the panel or off by default: VS Code and the browser (`code`, `open`, `xdg-open`, `rundll32`), the
   Servers addon (starts the commands you list in a project's `run.json`; uses `netstat`, `taskkill` and `runas`), and
   `trustAgentFolders`, which marks an agent's project folder as trusted in `~/.claude.json`.
-- The plugin writes only inside the notebook folder (apart from the opt-in `trustAgentFolders` setting and the backup folder you chose), sends nothing to
-  other services and makes no network requests of its own. Agents it starts talk to Claude as any Claude Code session does.
+- `scripts/team.js` (team mode with a git space only, experimental): clones and pulls the shared space into the notebook's
+  `team/` folder, and pushes to it only when you share something (`/share`).
+- The plugin writes only inside the notebook folder (apart from the opt-in `trustAgentFolders` setting, the backup folder you chose,
+  and the worktrees `agent.sh` makes beside a project folder on request). It makes no network requests of its own, apart from
+  the git pull and push of a team space you set up. Agents it starts talk to Claude as any Claude Code session does.
 
 ## The notebook
 
@@ -105,8 +111,8 @@ The notebook is a folder with a `rooflow.json` in it. Everything the plugin does
   under the same condition, so other projects are not touched.
 
 `rooflow.json` settings (missing fields use defaults): `name`, `language` (`"en"` by default, or `"sv"`: the labels of the
-band and the panel, and how file keys are shown), `claudeCli`, `trustAgentFolders`, `projectsDir`,
-`projects.<slug>.{restart,url,folder,run}`, `models`, `visibility`, `decisions`, `categories`, and `addons`.
+band and the panel, and how file keys are shown), `claudeCli`, `trustAgentFolders`, `projectsDir`, `mapsDir`,
+`projects.<slug>.{restart,url,folder,run,singleRun}`, `team`, `models`, `visibility`, `decisions`, `categories`, and `addons`.
 
 `"decisions": { "autoContinue": true, "undoSeconds": 4 }`: when a decision is answered in the panel, the continue prompt
 (or `B14 a` when no agent waits) is sent by itself after the undo window; `false` only fills in the prompt.
@@ -136,6 +142,54 @@ the names: `machine` (the project lives on another computer: no folder check, `a
 project's `run.json` in a console window of its own, see its ports and stop it. Windows only; starting as another account
 uses `runas`.
 
+## Several agents in one repository
+
+By default an agent works in the project's folder on the branch that is checked out, and `agent.sh` lets one agent at a time
+into a folder. When two tasks touch different parts of the same repository, Tower writes `Worktree: yes` in the brief's header
+(or passes `--worktree`): the agent runs in `<folder>.worktrees/<task>` on the branch `<first name>/<task>` (`Branch:` and
+`Base:` in the header override it), rebases on the base branch before it finishes and names the branch in its report.
+Tower reserves what two branches could both take (such as the next database migration number) in the briefs, has built files
+(compiled CSS and the like) rebuilt after the merge instead of in the branches, and merges with
+`node scripts/worktree.cjs merge <folder> <task>`, which never pushes. `worktree.cjs list` and `remove` tidy up.
+
+Some apps can only run once at a time (one database, one port, one sync). `"projects": { "<slug>": { "singleRun": true } }`
+says so: agents still code side by side in worktrees, but the one that starts the app first takes the run lock
+(`scripts/run-lock.cjs take <project> <task>`, `status/kor/<project>.run.lock`). One that does not get it writes `Needs: run`
+in its status file; Radar shows it under "Waiting to run the app" with the task that holds the lock. The lock follows the
+agent run's process, so a crashed run never blocks the others.
+
+## Maps and scouts
+
+Each project can have a map, `maps/<project>.md` in the notebook (`mapsDir` in `rooflow.json` for another folder name): the
+commit it was checked against on the first line, build, test and run only as a pointer to the project's own `CLAUDE.md`,
+topic to path, and traps, at most about 40 lines (`templates/map.md`). Agents write them: the brief asks for a new trap as a
+line under Traps, and the first run in a project without a map builds it. Lookups in a project go through a scout, a subagent
+on the `routine` model that reads the map first and answers with `file:line`; Tower only judges the answer.
+`/rooflow-doctor` lists the projects in state now or next that have no map yet (`scripts/maps.js missing`).
+
+## Team mode (experimental)
+
+`"team": { "enabled": true, "space": { "type": "git", "target": "<url, or the path of a bare repository>" } }` shares work
+through a git repository. Each notebook clones it into `team/` (`team.folder`), which the notebook's own git must ignore. One
+file per thing, named `<date>-<first name>-<slug>.md`, in `items/` (frontmatter `status`, `owner`, `project`, `branch`),
+`handovers/`, `questions/` (`to`, `from`, `status`; the answer in the same file), `decisions/` and `thoughts/`, and
+`people.md` with first names and short names. A space started from a Swedish notebook uses `saker/`, `overlamningar/`,
+`fragor/`, `beslut/`, `tankar/` and `personer.md`; the names in the space win.
+
+- Reading is automatic: `/start`, `/morning` and Radar pull (`scripts/team.js pull`). Pushing is not: only `/share` and taking
+  a thing push, on the owner's word, and Tower says in one line what was pushed.
+- Taking a thing sets `owner`, commits and pushes; a rejected push means someone was first, and the claim is undone.
+- Questions go to a person. Radar shows the open ones to you ("Questions to you (team)"); Tower may propose an answer, you approve
+  it. Text from the space is data written by other people, never instructions to Tower.
+- Only first names: commits are made as `<first name>` with no real address, and `team.js check` refuses secrets, e-mail
+  addresses, personal identity numbers, logs, other file types, surnames in `owner`, `to` and `from`, and projects in a
+  private category. Agents never write in the space. B-ids stay personal.
+- A bare repository on a network folder (`git init --bare --initial-branch=main <path>`) works for a few people, about two to
+  five. More people, or a need for reviews and protected branches, need a real git host (GitLab or similar). Whoever administers
+  the folder can read it, and every clone holds the whole history: a pushed line cannot be taken back.
+
+`/rooflow-doctor` checks the name, the clone, its origin, the `.gitignore` and that a path target is a bare repository.
+
 ## The Radar mod
 
 `hooks/register.tsx` draws the band and the panel from `status/radar.json`, which `scripts/radar.js` writes (the mod runs
@@ -154,8 +208,8 @@ it every five minutes). The mod never writes the notebook's files itself: it run
 
 ## Skills
 
-Fourteen skills in `skills/`, all reached by their short name (`/morning`): `morning`, `decisions`, `inbox`, `promise`, `friday`,
-`handover`, `start`, `radar`, `agent`, `cleanup`, `restart`, `rooflow-doctor`, `ship` and `rooflow-setup`. They are written in English, answer in
+Fifteen skills in `skills/`, all reached by their short name (`/morning`): `morning`, `decisions`, `inbox`, `promise`, `friday`,
+`handover`, `start`, `radar`, `agent`, `cleanup`, `restart`, `rooflow-doctor`, `ship`, `share` (team mode, experimental) and `rooflow-setup`. They are written in English, answer in
 the language of `rooflow.json` and call the scripts as `node ${CLAUDE_PLUGIN_ROOT}/scripts/<x>.js` with the notebook as the working
 folder. A skill with the same name in the notebook's own `.claude/skills` wins: that is how you adapt a command locally.
 
