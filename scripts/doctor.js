@@ -19,6 +19,7 @@ const { requireRoot, loadConfig } = require('./root');
 const pluginInstall = require('./plugin-install');
 const { korStatus } = require('./agent-run.cjs');
 const maps = require('./maps');
+const teamModul = require('./team');
 
 const MIN = 60 * 1000;
 const DAG = 24 * 60 * MIN;
@@ -85,6 +86,12 @@ const TEXT = {
     teamSpaceGone: (t) => `team.space ${t} cannot be reached (a network drive not connected?)`,
     teamSpaceOk: (typ, t) => `team.space (${typ}) ${t} can be reached`,
     teamSpaceRemote: (t) => `team.space is the git repository ${t}; not contacted (doctor makes no network calls)`,
+    teamNoName: 'team mode needs your first name: rooflow.json "name" is empty',
+    teamNotBare: (t) => `team.space ${t} is a folder but not a bare git repository. Create one with "git init --bare --initial-branch=main <path>"`,
+    teamNoClone: (dir) => `no clone of the team space in ${dir}/ yet; "/share" or the morning pulls it (scripts/team.js pull)`,
+    teamCloneOther: (dir, url) => `${dir}/ is a clone of ${url}, not of team.space`,
+    teamNotIgnored: (dir) => `the notebook's .gitignore does not hold "${dir}/": the notebook's own git would take in the team clone`,
+    teamCloneOk: (dir) => `the team clone in ${dir}/ follows team.space`,
     growth: (lista) => `files that grow: ${lista}. /cleanup rotates journal and subagents by month; /handover rewrites handover.md short`,
     growthOk: (lista) => `no file grows past its limit (${lista})`,
     backupNoTarget: 'backup.type is folder, but backup.target is empty: nothing is copied. Run /rooflow-setup again',
@@ -154,6 +161,12 @@ const TEXT = {
     teamSpaceGone: (t) => `team.space ${t} går inte att nå (en nätverksenhet som inte är ansluten?)`,
     teamSpaceOk: (typ, t) => `team.space (${typ}) ${t} går att nå`,
     teamSpaceRemote: (t) => `team.space är git-repot ${t}; inte kontaktat (doctor gör inga nätverksanrop)`,
+    teamNoName: 'teamläget behöver ditt förnamn: rooflow.json "name" är tomt',
+    teamNotBare: (t) => `team.space ${t} är en mapp men inget bare-repo. Skapa ett med "git init --bare --initial-branch=main <sökväg>"`,
+    teamNoClone: (dir) => `ingen klon av team-ytan i ${dir}/ än; "/share" eller morgonen hämtar den (scripts/team.js pull)`,
+    teamCloneOther: (dir, url) => `${dir}/ är en klon av ${url}, inte av team.space`,
+    teamNotIgnored: (dir) => `anteckningsbokens .gitignore saknar "${dir}/": anteckningsbokens egen git skulle ta in team-klonen`,
+    teamCloneOk: (dir) => `team-klonen i ${dir}/ följer team.space`,
     growth: (lista) => `filer som växer: ${lista}. /cleanup roterar journal och subagents per månad; /handover skriver om handover.md kort`,
     growthOk: (lista) => `ingen fil växer över sin gräns (${lista})`,
     backupNoTarget: 'backup.type är folder, men backup.target är tom: inget kopieras. Kör /rooflow-setup igen',
@@ -469,9 +482,29 @@ function team() {
   if (!t.enabled) return ok(T.teamOff);
   if (!t.space) return varna(T.teamNoSpace);
   const { type, target } = t.space;
+  if (type === 'git') teamKlon(t);
   if (type === 'git' && /^[a-z][a-z0-9+.-]*:\/\/|^[^/\\]+@[^:]+:/i.test(target)) return ok(T.teamSpaceRemote(target));
-  if (!fs.existsSync(path.resolve(ROT, windowsSokvag(target)))) return varna(T.teamSpaceGone(target));
+  const mal = path.resolve(ROT, windowsSokvag(target));
+  if (!fs.existsSync(mal)) return varna(T.teamSpaceGone(target));
+  // A bare repository has HEAD and objects/ at the top; a working copy has .git.
+  const arRepo = fs.existsSync(path.join(mal, '.git')) || (fs.existsSync(path.join(mal, 'HEAD')) && fs.existsSync(path.join(mal, 'objects')));
+  if (type === 'git' && !arRepo) return varna(T.teamNotBare(target));
   ok(T.teamSpaceOk(type, target));
+}
+
+// The local clone of a git space (scripts/team.js): the first name, the clone itself, its origin and the notebook's .gitignore.
+function teamKlon(t) {
+  if (!loadConfig(ROT).config.name.trim()) varna(T.teamNoName);
+  const dir = path.join(ROT, t.folder);
+  if (!fs.existsSync(path.join(dir, '.git'))) return ok(T.teamNoClone(t.folder));
+  let url = '';
+  try { url = execFileSync('git', ['-C', dir, 'remote', 'get-url', 'origin'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { /* no origin */ }
+  const norm = (s) => String(s).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+  const somSokvag = (s) => norm(path.resolve(ROT, windowsSokvag(s)));
+  const lika = url && (norm(url) === norm(t.space.target) || somSokvag(url) === somSokvag(t.space.target));
+  if (!lika) varna(T.teamCloneOther(t.folder, url || '(no origin)'));
+  else ok(T.teamCloneOk(t.folder));
+  if (!teamModul.notebookIgnores(ROT, t.folder)) varna(T.teamNotIgnored(t.folder));
 }
 
 // 14. Files that grow without a limit of their own. The journal and the subagents log are rotated by /cleanup; handover.md

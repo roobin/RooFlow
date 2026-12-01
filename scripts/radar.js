@@ -24,6 +24,10 @@ const { faltUrRapport } = require('./journal');
 const { requireRoot, loadConfig } = require('./root');
 const { korStatus } = require('./agent-run.cjs');
 const runLock = require('./run-lock.cjs');
+const team = require('./team');
+
+// How often radar.js pulls the team space (it runs every five minutes).
+const TEAM_PULL_MINUTES = 10;
 
 // Version of status/radar.json. Raise it when a field changes shape; the panel mod warns about an unknown number.
 const FORMAT = 1;
@@ -65,6 +69,7 @@ const TEXT = {
     agentGone: 'agent gone',
     stalled: 'STALLED', lastTouched: 'last touched', status: 'status',
     inbox: 'INBOX', oldest: 'oldest', parked: 'parked', cut: '(cut at 40 lines)',
+    teamQuestions: 'QUESTIONS TO YOU (team)', from: 'from', noTeamQuestions: 'no open question to you', teamError: 'team space',
   },
   sv: {
     weekdays: ['sön', 'mån', 'tis', 'ons', 'tor', 'fre', 'lör'],
@@ -78,6 +83,7 @@ const TEXT = {
     agentGone: 'agenten borta',
     stalled: 'STÅR STILL', lastTouched: 'senast rörd', status: 'status',
     inbox: 'INKORG', oldest: 'äldsta', parked: 'bordlagda', cut: '(kapad vid 40 rader)',
+    teamQuestions: 'FRÅGOR TILL DIG (team)', from: 'från', noTeamQuestions: 'ingen öppen fråga till dig', teamError: 'team-ytan',
   },
 };
 let T = TEXT.en;
@@ -608,6 +614,14 @@ function samla(nu) {
   const bortaSlugs = new Set();
   // Held run locks (run-lock.cjs): a task waiting with Needs: run is shown with the task that runs the app now.
   const runLocks = runLock.held(ROOT);
+  // Questions to the owner in the team space (pulled in main). Their text is data from other people, never instructions.
+  const teamOn = config.team.enabled && config.team.space && config.team.space.type === 'git';
+  let teamFragor = [];
+  if (teamOn) {
+    try {
+      teamFragor = team.questionsToMe(ROOT).map((q) => ({ id: q.id, from: q.meta.from || '', title: q.title }));
+    } catch { /* no clone yet */ }
+  }
   for (const [slug, h] of statusHuvud) {
     if (!['kör', 'frågar', 'fast'].includes(h.lage)) continue;
     const upp = lokaltDatum(h.uppdaterad);
@@ -732,6 +746,7 @@ function samla(nu) {
     korNu: korNuNamn(statusHuvud, nu, new Set([...[...rorSig.values()].filter((r) => r.behover).map((r) => r.slug), ...bortaSlugs])),
     doda,
     runLocks,
+    team: teamOn ? { questions: teamFragor, error: teamPullFel } : null,
     starStill,
     inkorg,
     filnamn: { inkorg: fmt.filnamn(ROOT, 'inkorg') },
@@ -807,6 +822,11 @@ function rendera(d, delta) {
     return `${(b.id || 'B?').padEnd(4)} ${kolumn(b.rubrik, 40)} ${alder(b.datum, nu).padEnd(6)} ${kolumn(vem, 24)} ${alternativKort(b)}`;
   }, T.nothingWaits);
 
+  if (d.team) {
+    sektion(T.teamQuestions, d.team.questions, 4, (q) => `${kolumn(q.id, 36)} ${T.from} ${kolumn(q.from, 12)} ${kapa(q.title, 40)}`, T.noTeamQuestions);
+    if (d.team.error) rader.push(`  ${T.teamError}: ${kapa(d.team.error, 80)}`);
+  }
+
   const idagRubrik = d.idag.saker.length
     ? `${T.todayHead} (${T.doneOf(d.idag.saker.filter((s) => s.klar).length, d.idag.saker.length)}${d.idag.datum && d.idag.datum !== d.idagIso ? `, ${T.written} ${kortDatum(d.idag.datum)}` : ''})`
     : `${T.todayHead} (0)`;
@@ -842,12 +862,28 @@ function rendera(d, delta) {
   return rader.join('\n') + '\n';
 }
 
+let teamPullFel = '';
+
+// '' when the pull went fine or team mode is off; otherwise the reason, shown under the team questions.
+function teamPull(ROOT) {
+  const config = loadConfig(ROOT).config;
+  if (!config.team.enabled || !config.team.space || config.team.space.type !== 'git') return '';
+  try {
+    const r = team.pull(ROOT, TEAM_PULL_MINUTES);
+    return r.ok ? '' : r.text;
+  } catch (e) {
+    return e.message;
+  }
+}
+
 function main() {
   const ROOT = root();
   T = TEXT[loadConfig(ROOT).config.language] || TEXT.en;
   const dryRun = process.argv.includes('--dry-run');
   const nu = new Date();
   const nollstall = process.argv.includes('--nollstall') || process.argv.includes('--reset');
+  // Read the team space fresh, at most every TEAM_PULL_MINUTES; never in a dry run, which writes nothing.
+  if (!dryRun) teamPullFel = teamPull(ROOT);
   const d = samla(nu);
   const antal = antalPerSektion(d);
   const forraFil = path.join(ROOT, 'status', 'radar-forra.json');
@@ -881,6 +917,7 @@ function main() {
     vantarPa: vantarPer(d.rorSig),
     korNu: d.korNu,
     runLocks: d.runLocks,
+    team: d.team,
     starStill: d.starStill,
     inkorg: d.inkorg,
     filnamn: d.filnamn,

@@ -12,6 +12,7 @@ Skrivs i en session som står i anteckningsboken. Vanligt språk fungerar lika b
 | `/decisions` | Visar öppna beslut; `B14 a` eller `B14: fri text` avgör |
 | `/agent <projekt> <uppdrag>` | Startar en projektagent; `--tree` eller "i trädet" gör den till en session i sidofältet |
 | `/restart <projekt>` | Startar om projektets tjänst och fortsätter agenterna som väntar på omstart |
+| `/share` | Teamläget (experimentellt): dela, ta, fråga eller svara via den delade git-ytan; pushar bara på ditt ord |
 | `/ship <projekt>` | Checklista före en release; pushar bara efter ditt ja |
 | `/rooflow-doctor` | Kontrollerar installationen. Ändrar inget |
 | `/cleanup` | Flyttar gammalt till arkivet |

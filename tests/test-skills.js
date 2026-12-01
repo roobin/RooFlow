@@ -19,7 +19,7 @@ const las = (rel) => fs.readFileSync(path.join(repo, rel), 'utf8');
 
 // --- the skills ---
 const skillNamn = fs.readdirSync(path.join(repo, 'skills'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
-const EXPECTED = ['agent', 'cleanup', 'decisions', 'friday', 'handover', 'inbox', 'morning', 'promise', 'radar', 'restart', 'rooflow-doctor', 'rooflow-setup', 'ship', 'start'];
+const EXPECTED = ['agent', 'cleanup', 'decisions', 'friday', 'handover', 'inbox', 'morning', 'promise', 'radar', 'restart', 'rooflow-doctor', 'rooflow-setup', 'share', 'ship', 'start'];
 ok(JSON.stringify(skillNamn) === JSON.stringify(EXPECTED), `the skills are ${EXPECTED.join(', ')} (found ${skillNamn.join(', ')})`);
 
 const skillText = {};

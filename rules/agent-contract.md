@@ -21,6 +21,7 @@ in a project's folder, started from the notebook or by the owner with a task.
   `ROOFLOW_ROOT={{NOTEBOOK}} node {{PLUGIN}}/scripts/run-lock.cjs take <project> <task>`. Exit code 4 means another task runs it:
   write `Needs: run` in your status file and go on with what does not need the app; if nothing is left, end with the report and
   say so under Blocked. When you are done with the app: `... run-lock.cjs release <project> <task>`.
+- Never write in the notebook's team space (its `team/` folder, or the folder `team.folder` names): only the owner shares there.
 - The status file is your channel to the notebook. Do not try to message the owner or Tower (the session in the notebook) in any other way.
 
 ## The status file

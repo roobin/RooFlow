@@ -22,8 +22,9 @@ Everything mechanical is delegated to a subagent through the Agent tool on the `
    cleaner has moved the project's status file or run logs, they come back, so the agent finds where the last run ended.
 1. **You:** look the project up in `projects.md` and find its folder (`rooflow.json` `projects.<slug>.folder`, otherwise
    `<projectsDir>/<Folder>`). Write the brief from the template below and save it as `briefs/<date>-<project>-<topic>.md`.
-   If `rooflow.json` has `team.enabled` and the project's repo is in `team.sharedRepos` with `team.prRules` on, add to the task:
-   "Commit to a feature branch and do not touch the default branch; the owner opens the pull request."
+   If `rooflow.json` has `team.enabled` and the project's repo is in `team.sharedRepos` with `team.prRules` on, put
+   `Worktree: yes` in the brief's header and add to the task: "Your work goes on the branch the runner note names; the owner opens
+   the pull request." The agent then never switches branch itself (the contract), and the shared default branch is not touched.
 2. **One routine subagent, one call.** Resolve `${CLAUDE_PLUGIN_ROOT}` to its absolute path first (run `echo "$CLAUDE_PLUGIN_ROOT"` with Bash if
    the text still shows the variable): the subagent does not see this skill. Task text: "Run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/agent.sh briefs/<file>.md <folder> <agents model> auto` in
    the notebook folder (wait until it finishes, up to 15 minutes). Never put it behind a pipe such as `| tail`: a pipe hides the

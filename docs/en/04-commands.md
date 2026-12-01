@@ -12,6 +12,7 @@ Typed in a session that stands in the notebook. Ordinary language works as well;
 | `/decisions` | Shows open decisions; `B14 a` or `B14: free text` decides |
 | `/agent <project> <task>` | Starts a project agent; `--tree` or "in the tree" makes it a session in the sidebar |
 | `/restart <project>` | Restarts the project's service and continues the agents that wait for a restart |
+| `/share` | Team mode (experimental): share, take, ask or answer through the shared git space; pushes only on your word |
 | `/ship <project>` | Checklist before a release; pushes only after your yes |
 | `/rooflow-doctor` | Checks the installation. Changes nothing |
 | `/cleanup` | Moves old things to the archive |

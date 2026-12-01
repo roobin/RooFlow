@@ -24,6 +24,7 @@ garanti för att rätt fil uppdateras. Skillsen kommer från pluginet rooflow; e
 | `/agent <projekt> <uppdrag>` | Startar en projektsession med en startprompt | `status/<projekt>.md` |
 | `/agent` | Vad agenterna gör och frågar | läser |
 | `/restart <projekt>` | Startar om projektets tjänst (kommando och url från `rooflow.json`), väntar tills url:en svarar och fortsätter agenterna som står på `Needs: restart` | `scripts/restart.js`, `rooflow.json` |
+| `/share` | Teamläget (experimentellt): dela en sak, ta en, fråga eller svara en kollega via den delade git-ytan. Pushar bara på ditt ord | `scripts/team.js` |
 | `/ship <projekt>` | Checklista före en publicering: öppna B-id, vad rapporterna inte testade, opushade commits, efter publicering. Pushar bara efter ditt ja | `scripts/ship.js`, `after-release.md` |
 | `/rooflow-doctor` | Kontrollerar installationen. Ändrar inget | `scripts/doctor.js` |
 | `/friday` | Veckans slut: vad som hänt, löften, beslut, en tanke | flera |

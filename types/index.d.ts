@@ -99,6 +99,8 @@ export type RadarData = {
   vantarPa: RadarVantarPa
   // Held run locks (scripts/run-lock.cjs). Missing in an older radar.json.
   runLocks?: { project: string; task: string; since: string }[]
+  // Team mode with a git space (scripts/team.js): open questions to the owner, and why the last pull failed. null when off.
+  team?: { questions: { id: string; from: string; title: string }[]; error: string } | null
   // Projects whose status file says Läge: kör and was updated in the last 2 hours (scripts/radar.js).
   korNu: string[]
   starStill: { mapp: string; slug?: string }[]

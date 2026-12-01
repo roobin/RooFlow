@@ -100,7 +100,7 @@ notebook with git? Nothing leaves this computer; it is not a backup." After a ye
 repository nothing in the notebook is committed: the `handover` skill commits only when the notebook is a repository.
 
 The notebook's `.gitignore` holds `status/logg/` (run logs can hold secrets), `status/radar.json`, `status/radar-forra.json`,
-`status/kor/` (one pid file per agent run) and `radar.md`. If a `.gitignore` exists, show the missing lines and add them only after a yes.
+`status/kor/` (one pid file per agent run), `radar.md`, and `team/` in team mode with a git space (the clone of the shared space). If a `.gitignore` exists, show the missing lines and add them only after a yes.
 
 ### Running the backup
 
@@ -115,14 +115,19 @@ Used by the `handover`, `friday` and `morning` skills when `backup.type` is not 
   needs `MSYS_NO_PATHCONV=1`, otherwise its `/E`-style switches are rewritten into paths; its exit codes 0 to 7 mean success.
 Say in one line that the backup ran, or what failed.
 
-## 9. Team mode
+## 9. Team mode (experimental)
 
-"Do you share this notebook's work with a team? Off by default: nothing is shared until you turn it on. (on / off)"
+"Do you share this notebook's work with a team? Off by default: nothing is shared until you turn it on. Team mode is experimental. (on / off)"
 If **on**, ask one thing at a time: where the shared space is (`git` repository url, or a network `path`), and which projects' repositories
 are shared (names from `projects.md`, comma-separated). Pull requests are the default for shared repositories (an agent works on a
 branch and the owner opens the pull request); ask only whether to keep that. Saved as
 `"team": { "enabled": true, "space": { "type": "git" | "path", "target": "..." }, "sharedRepos": ["slug", ...], "prRules": true }`.
 Everything works as before; only what the owner or a skill sends to the space is shared. Never put the shared space's credentials in a file.
+The shared space is best a git repository (`"type": "git"`, the `share` skill): a url, or the path of a bare repository on a network
+folder that one person makes once with `git init --bare --initial-branch=main <path>`. Each notebook clones it into `team/`
+(`team.folder` overrides it), so add `team/` to the notebook's `.gitignore`. Team mode needs `name` (the first name goes into the
+space). Say in one line: a bare repository on a network folder works for a few people (about two to five); more people need a real
+git host. Pull it once with `node <plugin>/scripts/team.js pull`.
 A project whose category has `private` (step 12) is never shared: do not offer it, and if the owner names one, leave it out of
 `sharedRepos` and say why in one line. `node <plugin>/scripts/categories.js project <slug>` tells a project's category.
 

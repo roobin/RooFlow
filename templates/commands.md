@@ -24,6 +24,7 @@ The overview is called **Radar**: the band above the prompt, the panel `/rooflow
 | `/agent <project> <task>` | Starts a project session with a start prompt | `status/<project>.md` |
 | `/agent` | What the agents are doing and asking | reads |
 | `/restart <project>` | Restarts the project's service (command and url from `rooflow.json`), waits until the url answers and continues the agents that stand on `Needs: restart` | `scripts/restart.js`, `rooflow.json` |
+| `/share` | Team mode (experimental): share a thing, take one, ask or answer a teammate through the shared git space. Pushes only on your word | `scripts/team.js` |
 | `/ship <project>` | Checklist before a release: open B-ids, what the reports did not test, unpushed commits, after-release. Pushes only after your yes | `scripts/ship.js`, `after-release.md` |
 | `/rooflow-doctor` | Checks the installation. Changes nothing | `scripts/doctor.js` |
 | `/friday` | End of week: what happened, promises, decisions, a thought | several |

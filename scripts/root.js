@@ -37,7 +37,8 @@ const DEFAULTS = {
   // backup leaves out (scripts/backup.js).
   backup: { type: '', target: '', when: '', exclude: [] },
   // space: the team's shared space, { type: 'git' | 'path', target }, or null when it is not set.
-  team: { enabled: false, space: null, sharedRepos: [], prRules: true },
+  // folder: the local clone of a git space, relative to the notebook (scripts/team.js).
+  team: { enabled: false, space: null, folder: 'team', sharedRepos: [], prRules: true },
   projects: {},
 };
 
@@ -107,6 +108,7 @@ function loadConfig(root) {
     team: {
       enabled: o.team?.enabled === true,
       space: teamSpace(o.team?.space),
+      folder: str(o.team?.folder, DEFAULTS.team.folder).trim() || DEFAULTS.team.folder,
       prRules: o.team?.prRules !== false,
       sharedRepos: Array.isArray(o.team?.sharedRepos) ? o.team.sharedRepos.filter((s) => typeof s === 'string') : [],
     },
