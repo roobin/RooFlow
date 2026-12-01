@@ -30,6 +30,8 @@ const STATUS = {
   behover: ['Behöver', 'Needs'],
   uppdrag: ['Uppdrag', 'Task'],
   projekt: ['Projekt', 'Project'],
+  // Optional: the person the task belongs to (team mode). English only, like the report.
+  agare: ['Owner'],
 };
 
 // Column headers in the project register (projects.md / projektregister.md).
@@ -67,6 +69,8 @@ const BESLUT = {
   uppdrag: ['Uppdrag', 'Task'],
   blockerar: ['Blockerar', 'Blocks'],
   fragar: ['Frågar', 'Asked by'],
+  // Optional: the person who decides (team mode).
+  agare: ['Owner'],
   fraga: ['Fråga', 'Question'],
   varfor: ['Varför det spelar roll', 'Why it matters'],
   alternativ: ['Alternativ', 'Options'],

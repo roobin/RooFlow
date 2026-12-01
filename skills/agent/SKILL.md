@@ -96,7 +96,8 @@ A brief is a heading, a line about project, folder and model, a line `---`, and 
 `---` (without that line the whole file is sent, with a note). An empty prompt is refused.
 
 Build the prompt from this template. Paste the whole of `${CLAUDE_PLUGIN_ROOT}/rules/agent-contract.md` where it says so, with
-`{{NOTEBOOK}}` replaced by the notebook's absolute path and `{{PLUGIN}}` by the absolute path of `${CLAUDE_PLUGIN_ROOT}`.
+`{{NOTEBOOK}}` replaced by the notebook's absolute path, `{{PLUGIN}}` by the absolute path of `${CLAUDE_PLUGIN_ROOT}` and
+`{{OWNER}}` by `name` in `rooflow.json` (when `name` is empty, leave out the two lines that hold `{{OWNER}}`).
 
 ```
 # <Project>: <topic>

@@ -228,6 +228,7 @@ function tolkaBeslut(text) {
       projekt: fmt.beslutFalt(falt, 'projekt') || '',
       uppdrag: (fmt.beslutFalt(falt, 'uppdrag') || '').trim(),
       blockerar: fmt.beslutFalt(falt, 'blockerar') || '',
+      agare: (fmt.beslutFalt(falt, 'agare') || '').trim(),
       alternativ: tolkaAlternativ(fmt.beslutFalt(falt, 'alternativ') || falt['Förslag'] || ''),
       status,
       // The whole block without the heading, which the panel shows as Markdown.
@@ -297,9 +298,9 @@ function tolkaIdag(text) {
 // --- status/<project>.md: "State:", "Doing:", "Updated:" at the top (the agent contract) ---
 // Swedish keys (Läge, Gör nu, Uppdaterad) are read too. lage is always normalised to the internal value (kör, frågar, klar, fast).
 
-// Optional lines: "Needs:" restart | deploy | B<n> | free text, "Task:" and "Project:".
+// Optional lines: "Needs:" restart | deploy | B<n> | free text, "Task:", "Project:" and "Owner:" (the person, team mode).
 function tolkaStatusHuvud(text) {
-  const ut = { lage: '', gorNu: '', uppdaterad: '', behover: '', uppdrag: '', projekt: '' };
+  const ut = { lage: '', gorNu: '', uppdaterad: '', behover: '', uppdrag: '', projekt: '', agare: '' };
   const rader = text.split('\n').slice(0, 10);
   for (const rad of rader) {
     let m = rad.match(fmt.statusRadRe('lage'));
@@ -312,6 +313,8 @@ function tolkaStatusHuvud(text) {
     if (m) { ut.behover = m[1].trim(); continue; }
     m = rad.match(fmt.statusRadRe('uppdrag'));
     if (m) { ut.uppdrag = m[1].trim(); continue; }
+    m = rad.match(fmt.statusRadRe('agare'));
+    if (m) { ut.agare = m[1].trim(); continue; }
     m = rad.match(fmt.statusRadRe('projekt'));
     if (m) ut.projekt = m[1].trim();
   }
@@ -613,6 +616,7 @@ function samla(nu) {
       modell: '',
       // The project key (rooflow.json) for the /restart <project> button: the Project: line, otherwise the slug's first part.
       projekt: String(h.projekt || slug).trim().toLowerCase().split(/[\s-]/)[0],
+      ...(h.agare ? { agare: h.agare } : {}),
       ...(behover ? { behover, vantarPa: vantarKategori(behover) } : {}),
     });
   }

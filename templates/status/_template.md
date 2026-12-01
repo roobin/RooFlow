@@ -3,6 +3,7 @@ Doing: <one sentence>
 Needs: restart | deploy | B<n> | <short free text>   (optional: only while the agent waits)
 Task: <the task's slug = this file's name>
 Project: <the project in projects.md>
+Owner: <the person the task belongs to>   (optional: team mode)
 Updated: YYYY-MM-DD HH:MM
 
 # Status: <project>

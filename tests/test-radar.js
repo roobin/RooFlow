@@ -61,6 +61,14 @@ const h = r.tolkaStatusHuvud('Läge: frågar\nGör nu: waiting for B16\nUppdater
 ok(h && h.lage === 'frågar' && h.gorNu === 'waiting for B16' && h.uppdaterad === '2026-10-21 14:00', 'Läge/Gör nu/Uppdaterad at the top');
 ok(r.tolkaStatusHuvud('# Status\n\n- Läge: old bullet\n') === null, 'an old status file without a header gives null');
 ok(r.tolkaStatusHuvud('Läge: kör (del 2)\n').lage === 'kör', 'the state is the first word');
+{
+  const o = r.tolkaStatusHuvud('State: running\nDoing: x\nTask: t\nProject: p\nOwner: Alice\nUpdated: 2026-12-01 10:00\n');
+  ok(o.agare === 'Alice' && o.projekt === 'p' && o.uppdaterad === '2026-12-01 10:00', 'Owner: in the status header is read (optional line)');
+  ok(r.tolkaStatusHuvud('State: running\nDoing: x\n').agare === '', 'no Owner line gives an empty owner');
+  const ob = r.tolkaBeslut(['## Open', '', '## Q', '- Id: B3', '- Asked by: x', '- Owner: Bob', '- Decision:', ''].join('\n'));
+  ok(ob[0].agare === 'Bob' && ob[0].status === 'oppen', 'Owner: in a decision block is read');
+  ok(b[0].agare === '', 'a decision block without Owner gives an empty owner');
+}
 
 // --- subagents, sessions, journal ---
 const ua = r.tolkaUnderagenter('{"tid":"t1","handelse":"start","id":"a","projekt":"p"}\n{"handelse":"start","id":"b"}\nbroken\n{"handelse":"klar","id":"a"}\n');

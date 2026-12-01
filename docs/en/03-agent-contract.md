@@ -13,6 +13,7 @@ Doing: <one sentence>
 Needs: restart | deploy | B<n> | <short text>   (optional, only while the agent waits)
 Task: <the task's slug>
 Project: <the project in projects.md>
+Owner: <the person the task belongs to>         (optional)
 Updated: <YYYY-MM-DD HH:MM>
 ```
 

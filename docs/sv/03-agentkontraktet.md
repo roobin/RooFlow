@@ -14,6 +14,7 @@ Doing: <en mening>
 Needs: restart | deploy | B<n> | <kort text>   (valfri, bara medan agenten väntar)
 Task: <uppdragets slug>
 Project: <projektet i projects.md>
+Owner: <personen som uppdraget tillhör>         (valfri)
 Updated: <ÅÅÅÅ-MM-DD HH:MM>
 ```
 

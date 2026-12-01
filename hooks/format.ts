@@ -24,6 +24,7 @@ export const STATUS = {
   behover: ['Behöver', 'Needs'],
   uppdrag: ['Uppdrag', 'Task'],
   projekt: ['Projekt', 'Project'],
+  agare: ['Owner'],
 } as const
 
 export const REGISTER = {
@@ -55,6 +56,7 @@ export const BESLUT = {
   uppdrag: ['Uppdrag', 'Task'],
   blockerar: ['Blockerar', 'Blocks'],
   fragar: ['Frågar', 'Asked by'],
+  agare: ['Owner'],
   fraga: ['Fråga', 'Question'],
   varfor: ['Varför det spelar roll', 'Why it matters'],
   alternativ: ['Alternativ', 'Options'],

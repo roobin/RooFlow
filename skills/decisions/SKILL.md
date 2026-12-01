@@ -19,7 +19,7 @@ today. Parked ones (`Decision: parked ...`) go on a line of their own, last.
 
 1. Write the block to a temporary file outside the notebook, in the format at the top of `decisions.md`, with `- Id: B?`.
    Fill in `Date` (with the time), `Project`, `Task` (the status file's slug) and `Blocks` if an agent is involved, `Asked by`,
-   `Question`, `Why it matters`, `Options` as `a) ... b) **(suggestion)** ...`, and an empty `Decision:`.
+   `Owner` (optional: the person who decides; in team mode the script adds `name` from `rooflow.json` when it is missing), `Question`, `Why it matters`, `Options` as `a) ... b) **(suggestion)** ...`, and an empty `Decision:`.
 2. Run `node ${CLAUDE_PLUGIN_ROOT}/scripts/new-decision.cjs <blockfile>`. It puts the block first under `## Open`, takes the next Id
    under a lock, counts the `Next Id` line up and prints the Id. Never pick or edit an Id by hand; Ids are never reused.
 3. Confirm in one line: "B<n> added".

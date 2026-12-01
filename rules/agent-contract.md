@@ -1,7 +1,7 @@
 # The agent contract
 
 This is what a RooFlow agent promises the notebook. The `agent` skill pastes it into every brief, with `{{NOTEBOOK}}` replaced by
-the notebook's absolute path and `{{PLUGIN}}` by the absolute path of the RooFlow plugin. An agent is a Claude Code session
+the notebook's absolute path, `{{PLUGIN}}` by the absolute path of the RooFlow plugin and `{{OWNER}}` by the owner's name. An agent is a Claude Code session
 in a project's folder, started from the notebook or by the owner with a task.
 
 ## Working rules
@@ -26,6 +26,7 @@ Doing: <one sentence>
 Needs: restart | deploy | B<n> | <short free text>      (optional: only while you wait)
 Task: <the task's slug = this file's name>
 Project: <the project as named in projects.md>
+Owner: {{OWNER}}      (optional: the person the task belongs to)
 Updated: <YYYY-MM-DD HH:MM>
 ```
 
@@ -48,6 +49,7 @@ says so" is a B-id too). One question per block.
    - Task: <this task's slug>
    - Blocks: <what stands still until it is decided>
    - Asked by: <this task>
+   - Owner: {{OWNER}}
    - Question: <the question>
    - Why it matters: <why>
    - Options: a) ... b) **(suggestion)** ...

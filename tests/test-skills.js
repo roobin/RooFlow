@@ -165,11 +165,11 @@ for (const f of ['decisions.md', 'inbox.md', 'promises.md']) {
   ok(rubriker(las('templates/sv/' + f)) === rubriker(las('templates/' + f)), `templates/sv/${f} keeps the English ## headings the scripts read`);
 }
 ok(/^Next Id: B1$/m.test(las('templates/sv/decisions.md')) && /^## Open\n\n/m.test(las('templates/sv/decisions.md')), 'templates/sv/decisions.md: Next Id B1 and "## Open" followed by an empty line (new-decision.cjs)');
-for (const k of ['- Id:', '- Date:', '- Project:', '- Task:', '- Blocks:', '- Asked by:', '- Question:', '- Why it matters:', '- Options:', '- Decision:']) {
+for (const k of ['- Id:', '- Date:', '- Project:', '- Task:', '- Blocks:', '- Asked by:', '- Owner:', '- Question:', '- Why it matters:', '- Options:', '- Decision:']) {
   ok(las('templates/sv/decisions.md').includes(k), `templates/sv/decisions.md: the block key "${k}" is English`);
 }
 ok(/Folder \| Category \| Own repo \| Remote \| State \| Comment/.test(las('templates/sv/projects.md')), 'templates/sv/projects.md: the English column headers');
-ok(las('templates/sv/status/_template.md').split('\n').slice(0, 6).map((l) => l.split(':')[0]).join(',') === 'State,Doing,Needs,Task,Project,Updated', 'templates/sv/status/_template.md: the English header keys in order');
+ok(las('templates/sv/status/_template.md').split('\n').slice(0, 7).map((l) => l.split(':')[0]).join(',') === 'State,Doing,Needs,Task,Project,Owner,Updated', 'templates/sv/status/_template.md: the English header keys in order');
 const kommandonSv = require('../scripts/radar.js').tolkaKommandon(las('templates/sv/commands.md'));
 ok(kommandonSv.every((k) => k.besk.length > 5), 'templates/sv/commands.md: every command has a description');
 

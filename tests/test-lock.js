@@ -55,11 +55,28 @@ function kor(skript, args) {
     ok(/- Id: B10/.test(ark) && /- Id: B11/.test(ark) && /- Decision: a, alice/.test(ark), 'both blocks in the archive with Decision');
     ok(!/- Id: B10\n/.test(lasf('decisions.md')) && !/- Id: B11\n/.test(lasf('decisions.md')), 'both gone from decisions.md');
 
+    // Team mode: a block without Owner gets the notebook's name; with an Owner line or without team mode it is left as it is.
+    const blockMed = (id) => lasf('decisions.md').split(/\n(?=## )/).find((x) => x.includes(`- Id: ${id}\n`)) || '';
+    fs.writeFileSync(path.join(rot, 'rooflow.json'), JSON.stringify({ format: 1, name: 'Alice', team: { enabled: true } }));
+    const utan = path.join(rot, 'utan.md');
+    fs.writeFileSync(utan, block('team'));
+    const t1 = await kor(nytt, [utan]);
+    ok(/- Asked by: test\n- Owner: Alice\n- Decision:/.test(blockMed(t1.ut)), 'team mode: Owner: <name> is added before Decision');
+    fs.writeFileSync(utan, block('own').replace('- Decision:', '- Owner: Bob\n- Decision:'));
+    const t2o = await kor(nytt, [utan]);
+    ok(/- Owner: Bob\n/.test(blockMed(t2o.ut)) && !/Alice/.test(blockMed(t2o.ut)), 'team mode: an Owner line already there is kept');
+    fs.writeFileSync(path.join(rot, 'rooflow.json'), JSON.stringify({ format: 1, name: 'Alice' }));
+    fs.writeFileSync(utan, block('solo'));
+    const t3 = await kor(nytt, [utan]);
+    ok(blockMed(t3.ut) && !/Owner/.test(blockMed(t3.ut)), 'without team mode no Owner line is added');
+    fs.rmSync(path.join(rot, 'rooflow.json'));
+    const nasta = Number(/Next Id: B(\d+)/.exec(lasf('decisions.md'))[1]);
+
     // A forgotten lock (older than a minute) is removed.
     const lock = path.join(rot, 'decisions.md.lock');
     fs.writeFileSync(lock, JSON.stringify({ pid: 1, tid: Date.now() - 120_000 }));
     const gammal = await kor(nytt, [filer[0]]);
-    ok(gammal.kod === 0 && /^B18$/.test(gammal.ut), 'forgotten lock (2 minutes) is removed and the writer gets through');
+    ok(gammal.kod === 0 && gammal.ut === `B${nasta}`, 'forgotten lock (2 minutes) is removed and the writer gets through');
 
     // A fresh lock that is never released gives a clear error after waiting (here 300 ms).
     fs.writeFileSync(lock, JSON.stringify({ pid: 1, tid: Date.now() }));

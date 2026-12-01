@@ -3,6 +3,7 @@ Doing: <en mening>
 Needs: restart | deploy | B<n> | <kort fritext>   (valfri: bara medan agenten väntar)
 Task: <uppdragets slug = den här filens namn>
 Project: <projektet i projects.md>
+Owner: <personen som uppdraget tillhör>   (valfri: teamläget)
 Updated: ÅÅÅÅ-MM-DD HH:MM
 
 # Status: <projekt>

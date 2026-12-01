@@ -79,7 +79,7 @@ the language in `rooflow.json` (`language`).
 
 An agent is a Claude Code session in a project's folder, started from the notebook (the `agent` skill) or by the owner with a task.
 Its brief carries the task and the agent contract, which is `rules/agent-contract.md` in the plugin: the status file
-`status/<task>.md` that starts with `State: running | asking | done | stuck`, `Doing:` and `Updated:` (then optional `Needs:`, `Task:`, `Project:`); questions for the owner as B-ids made
+`status/<task>.md` that starts with `State: running | asking | done | stuck`, `Doing:` and `Updated:` (then optional `Needs:`, `Task:`, `Project:`, `Owner:`); questions for the owner as B-ids made
 with `scripts/new-decision.cjs` (never by counting `Next Id` by hand); commits but no push unless asked; and the final `REPORT`
 (Done, Owner, Promises, Blocked, Next, Branch, Tested), at most 15 lines, which `scripts/agent.sh` saves in `status/journal.jsonl`
 (a run without one is marked "unreported").
