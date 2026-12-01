@@ -8,6 +8,7 @@
 #
 # Run it from the RooFlow session with the Bash tool and run_in_background: true. The log goes to
 # <root>/status/logg/<name>.jsonl (stream-json). The last line is the result.
+# Exit 3: the project lives on another computer. Exit 4: another agent already runs in the same project folder.
 #
 # Settings (rooflow.json): "claudeCli" (path to the claude CLI; without it scripts/claude-cli.js finds the CLI) and
 # "trustAgentFolders" (true: mark the project folder as trusted in ~/.claude.json, default false).
@@ -81,9 +82,11 @@ mkdir -p "$ROOT/status/logg"
 # A pid file per run (status/kor/<slug>.pid) lets Radar and doctor see an agent that died while its status file says running.
 # The Windows pid, since Node checks it; $$ is only Git Bash's own number.
 RUNPID="$(cat /proc/$$/winpid 2>/dev/null || echo $$)"
-SLUG="$(node -e 'process.stdout.write(require(process.argv[1]).slugAv(process.argv[2]))' "$DIR/agent-run.cjs" "$NAME")"
-ROOFLOW_ROOT="$ROOT" node "$DIR/agent-run.cjs" start "$SLUG" "$RUNPID" "$LOG" "$FOLDER"
-trap 'ROOFLOW_ROOT="$ROOT" node "$DIR/agent-run.cjs" end "$SLUG" "$RUNPID" "$?" || true' EXIT
+# agent-run.cjs drops a leading date itself, so the pid file gets the status file's name.
+SLUG="$NAME"
+# start also takes the project folder's lock: a second agent in the same folder is refused with exit 4 and a message.
+ROOFLOW_ROOT="$ROOT" node "$DIR/agent-run.cjs" start "$SLUG" "$RUNPID" "$LOG" "$FOLDER" || exit $?
+trap 'ROOFLOW_ROOT="$ROOT" node "$DIR/agent-run.cjs" end "$SLUG" "$RUNPID" "$?" "$FOLDER" || true' EXIT
 
 cd "$FOLDER"
 echo "Starting agent in $FOLDER ($MODEL, $MODE). Log: $LOG"

@@ -42,6 +42,11 @@ Everything mechanical is delegated to a subagent through the Agent tool on the `
 <project> is run from <machine> (category <label>) and start nothing; `agent.sh` and `agent-resume.sh` refuse it too. The owner's
 own notebook can have a local skill for sending the task there.
 
+**One agent per project folder.** `agent.sh` and `agent-resume.sh` take a lock on the project folder (in the notebook's
+`status/kor/`) and refuse a second agent in the same folder with exit code 4 and a line naming the agent that runs. Tell the
+owner that line and start nothing; a lock whose process has died is taken over by itself. Several agents in different folders
+are fine.
+
 **A private project** (`private` in its category) never goes to the team space: leave out the team line above even if the
 project is in `team.sharedRepos`.
 

@@ -42,7 +42,8 @@ function tagLas(fil, vanta = VANTA_MS, gammalt = GAMMALT_MS) {
       fs.closeSync(fd);
       return lock;
     } catch (e) {
-      if (e.code !== 'EEXIST') throw e;
+      // EPERM on Windows: the lock file is being deleted by another writer right now. Wait as for EEXIST.
+      if (e.code !== 'EEXIST' && e.code !== 'EPERM') throw e;
     }
     if (ageMs(lock) > gammalt) {
       try { fs.unlinkSync(lock); } catch { /* another writer got there first */ }
@@ -75,4 +76,34 @@ function lever(pid) {
   }
 }
 
-module.exports = { medLas, tagLas, lever, VANTA_MS, GAMMALT_MS };
+// A lock held by a process for as long as it lives (an agent run: hours, not seconds). It does not wait: it returns
+// { ok: true } or { ok: false, holder } with what the holder wrote. A lock whose pid is dead counts as forgotten and is taken.
+// Released with slappPidLas by the same pid.
+function tagPidLas(lock, pid, info = {}) {
+  for (let forsok = 0; forsok < 5; forsok++) {
+    try {
+      const fd = fs.openSync(lock, 'wx');
+      fs.writeSync(fd, JSON.stringify({ ...info, pid: Number(pid), tid: Date.now() }));
+      fs.closeSync(fd);
+      return { ok: true };
+    } catch (e) {
+      if (e.code !== 'EEXIST' && e.code !== 'EPERM') throw e;
+    }
+    let holder = null;
+    try { holder = JSON.parse(fs.readFileSync(lock, 'utf8')); } catch { /* half-written, or gone in the meantime */ }
+    if (holder && lever(holder.pid)) return { ok: false, holder };
+    // A half-written lock younger than a second belongs to a writer that is still writing it.
+    if (!holder && ageMs(lock) < 1000) { sov(SOV_MS); continue; }
+    try { fs.unlinkSync(lock); } catch { /* another writer got there first */ }
+  }
+  return { ok: false, holder: null };
+}
+
+function slappPidLas(lock, pid) {
+  try {
+    if (String(JSON.parse(fs.readFileSync(lock, 'utf8')).pid) !== String(pid)) return;
+    fs.unlinkSync(lock);
+  } catch { /* gone, or not ours */ }
+}
+
+module.exports = { medLas, tagLas, lever, tagPidLas, slappPidLas, VANTA_MS, GAMMALT_MS };

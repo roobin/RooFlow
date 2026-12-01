@@ -77,5 +77,31 @@ bash scripts/agent-resume.sh "$DIRROOT/root/status/logg/far.jsonl" "$DIR/$DIRROO
 bash scripts/agent.sh "$DIRROOT/with.md" "$DIR/$DIRROOT/project-a" sonnet auto >/dev/null 2>&1
 ok $? "agent.sh: a project in a category without machine still starts"
 
+# One agent per project folder: while a slow agent runs, a second one in the same folder is refused, also by agent-resume.sh.
+cat > "$DIRROOT/slow-claude.sh" <<'SLOW'
+#!/usr/bin/env bash
+touch "$SLOW_STARTED"
+while [ ! -f "$SLOW_STOP" ]; do sleep 0.2; done
+echo '{"type":"result","result":"slow","session_id":"abc","total_cost_usd":0}'
+SLOW
+chmod +x "$DIRROOT/slow-claude.sh"
+printf '{"format":1,"claudeCli":"%s"}\n' "$DIR/$DIRROOT/slow-claude.sh" > "$DIRROOT/root/rooflow.json"
+export SLOW_STARTED="$DIR/$DIRROOT/slow-started" SLOW_STOP="$DIR/$DIRROOT/slow-stop"
+bash scripts/agent.sh "$DIRROOT/with.md" "$DIR/$DIRROOT/project-a" sonnet auto >/dev/null 2>&1 &
+FIRST=$!
+for _ in $(seq 1 300); do [ -f "$SLOW_STARTED" ] && break; sleep 0.2; done
+ERR="$(bash scripts/agent.sh "$DIRROOT/without.md" "$DIRROOT/project-a/" sonnet auto 2>&1 >/dev/null)"
+CODE=$?
+[ "$CODE" = 4 ] && printf '%s' "$ERR" | grep -q "another agent already runs in .*project-a.* (with, pid"; ok $? "agent.sh: a second agent in the same folder (written another way) is refused with exit 4 and names the first"
+[ ! -f "$DIRROOT/root/status/kor/without.pid" ]; ok $? "agent.sh: the refused agent writes no pid file"
+bash scripts/agent-resume.sh "$DIRROOT/root/status/logg/with.jsonl" "$DIR/$DIRROOT/project-a" "go on" >/dev/null 2>&1
+[ $? = 4 ]; ok $? "agent-resume.sh: refused with exit 4 while an agent runs in the folder"
+touch "$SLOW_STOP"
+wait "$FIRST"; ok $? "agent.sh: the first agent finishes normally"
+ls "$DIRROOT/root/status/kor/"*.lock >/dev/null 2>&1; [ $? -ne 0 ]; ok $? "agent.sh: the folder lock is released at the end"
+printf '{"format":1,"claudeCli":"%s"}\n' "$DIR/$DIRROOT/fake-claude.sh" > "$DIRROOT/root/rooflow.json"
+bash scripts/agent.sh "$DIRROOT/without.md" "$DIR/$DIRROOT/project-a" sonnet auto >/dev/null 2>&1
+ok $? "agent.sh: after the first agent, the next one in the folder starts"
+
 rm -rf "$DIRROOT"
 [ $FAIL = 0 ] && echo "All OK" || { echo "Some test failed"; exit 1; }
