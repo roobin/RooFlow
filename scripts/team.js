@@ -409,8 +409,8 @@ function claim(root, id) {
   git(s, ['commit', '--quiet', '-m', `${s.me} takes ${path.basename(rel, '.md')}`]);
   const r = push(s);
   if (r.ok) return { ok: true, text: `pushed to the team space: ${rel} is yours` };
-  // Someone was first. Undo our claim (only that commit and that file), then pull their version.
-  git(s, ['reset', '--quiet', '--hard', 'HEAD~1']);
+  // Someone was first. Undo the claim commit; --keep leaves the owner's other uncommitted edits as they are.
+  git(s, ['reset', '--quiet', '--keep', 'HEAD~1']);
   pull(root);
   const now = parse(fs.readFileSync(path.join(s.dir, rel), 'utf8')).meta.owner || 'someone';
   return { ok: false, text: `someone was first: ${rel} is now ${now}'s. Nothing of yours was pushed.` };

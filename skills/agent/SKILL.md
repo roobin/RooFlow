@@ -58,6 +58,8 @@ opens its prompt with a runner note: where it is, which branch, and to rebase on
   conflict costs more than the wait.
 - Reserve what both could take: when the project numbers its database migrations (DbUp scripts and the like), give each
   brief its own number ("your migration is 014_..."), so two branches never both write 014.
+- Git-ignored files do not exist in a worktree (local settings, installed packages, build output): say in the brief what the
+  task must create or copy before it builds or runs the app.
 - Built files (compiled CSS, bundles) are not rebuilt or committed in the branch: say so in the brief. They are rebuilt on the
   base branch after the merge, otherwise every branch conflicts in them.
 - **Tower merges**, after the owner's ok on the result: `node ${CLAUDE_PLUGIN_ROOT}/scripts/worktree.cjs merge <folder> <task>`

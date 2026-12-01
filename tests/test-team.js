@@ -54,7 +54,9 @@ try {
   ok(remoteHead() === '', 'new and join push nothing');
   r = team(A, 'share');
   ok(r.status === 0 && /^pushed to the team space: .*people\.md/.test(r.stdout) && r.stdout.includes(itemRel), 'share: pushes and says in one line what was pushed');
-  ok(git(path.join(A, 'team'), 'log', '-1', '--format=%an %ae') === 'Alice alice@team.invalid', 'share: the commit carries the first name only, not the machine\'s identity');
+  // The address is checked in two parts, so the line holds no address of its own.
+  const [namn, adress] = git(path.join(A, 'team'), 'log', '-1', '--format=%an|%ae').split('|');
+  ok(namn === 'Alice' && adress.split('@')[0] === 'alice' && adress.endsWith('team.invalid'), 'share: the commit carries the first name only, not the machine\'s identity');
   ok(git(tmp, '-C', A, 'status', '--porcelain').split('\n').every((l) => !l.includes('team/')), "the notebook's own git does not see the clone");
 
   // Bob pulls and sees it; Bob asks Alice a question.
@@ -85,7 +87,12 @@ try {
   const hook = path.join(B, 'team', '.git', 'hooks', 'pre-push');
   skriv(hook, `#!/bin/sh\nif [ ! -f "${fwd(tmp)}/raced" ]; then touch "${fwd(tmp)}/raced"; ROOFLOW_ROOT="${fwd(A)}" node "${fwd(skript)}" claim ${id} >/dev/null 2>&1; fi\nexit 0\n`);
   fs.chmodSync(hook, 0o755);
+  // An answer Bob is drafting in another file survives the undone claim.
+  const utkast = path.join(B, 'team', fragaRel);
+  skriv(utkast, las(utkast) + '\nDraft by Bob.\n');
   r = team(B, 'claim', id);
+  ok(las(utkast).includes('Draft by Bob.'), "claim: a lost race keeps Bob's uncommitted draft in another file");
+  git(path.join(B, 'team'), 'checkout', '--', fragaRel);
   ok(r.status === 1 && /someone was first/.test(r.stderr) && /Alice's/.test(r.stderr), 'claim: a rejected push says someone was first, and who');
   ok(/owner: Alice/.test(las(path.join(B, 'team', itemRel))) && git(path.join(B, 'team'), 'rev-parse', 'HEAD') === remoteHead(), "claim: Bob's clone has Alice's claim and no commit of his own");
   fs.unlinkSync(hook);
