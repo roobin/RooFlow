@@ -23,6 +23,7 @@ const { hashRad } = require('./lines');
 const { faltUrRapport } = require('./journal');
 const { requireRoot, loadConfig } = require('./root');
 const { korStatus } = require('./agent-run.cjs');
+const runLock = require('./run-lock.cjs');
 
 // Version of status/radar.json. Raise it when a field changes shape; the panel mod warns about an unknown number.
 const FORMAT = 1;
@@ -301,7 +302,7 @@ function tolkaIdag(text) {
 // --- status/<project>.md: "State:", "Doing:", "Updated:" at the top (the agent contract) ---
 // Swedish keys (Läge, Gör nu, Uppdaterad) are read too. lage is always normalised to the internal value (kör, frågar, klar, fast).
 
-// Optional lines: "Needs:" restart | deploy | B<n> | free text, "Task:", "Project:" and "Owner:" (the person, team mode).
+// Optional lines: "Needs:" restart | deploy | run | B<n> | free text, "Task:", "Project:" and "Owner:" (the person, team mode).
 function tolkaStatusHuvud(text) {
   const ut = { lage: '', gorNu: '', uppdaterad: '', behover: '', uppdrag: '', projekt: '', agare: '' };
   const rader = text.split('\n').slice(0, 10);
@@ -532,18 +533,27 @@ function tolkaKommandon(text) {
   return SKILL_ORDNING.map((namn) => ({ namn, besk: besk[namn] || '' }));
 }
 
-// The Needs value to a group: restart | deploy | beslut (B<n>, a decision) | annat (anything else).
+// The Needs value to a group: restart | deploy | run (the run lock) | beslut (B<n>, a decision) | annat (anything else).
 function vantarKategori(behover) {
   const v = String(behover || '').trim().toLowerCase();
   if (v === 'restart' || v === 'omstart') return 'restart';
   if (v === 'deploy') return 'deploy';
+  if (v === 'run' || v.startsWith('run ')) return 'run';
   if (/^b\d+$/.test(v)) return 'beslut';
   return 'annat';
 }
 
-// The waiting agents per group: { restart: [...], deploy: [...], beslut: [...], annat: [...] }. Read from rorSig.
+// " (held by <task>)" after "väntar: run" when the project's run lock is held.
+function korLasText(behover, projekt, runLocks) {
+  if (vantarKategori(behover) !== 'run') return '';
+  const p = String(projekt).trim().toLowerCase();
+  const h = runLocks.find((l) => l.project === p || p.startsWith(l.project + '-'));
+  return h ? ` (${h.task})` : '';
+}
+
+// The waiting agents per group: { restart: [...], deploy: [...], run: [...], beslut: [...], annat: [...] }. Read from rorSig.
 function vantarPer(rorSig) {
-  const ut = { restart: [], deploy: [], beslut: [], annat: [] };
+  const ut = { restart: [], deploy: [], run: [], beslut: [], annat: [] };
   for (const r of rorSig) {
     if (!r.behover) continue;
     ut[r.vantarPa].push({ slug: r.slug, namn: r.namn || r.slug, projekt: r.projekt || '', behover: r.behover, sedan: r.sedan, gorNu: r.gorNu });
@@ -596,6 +606,8 @@ function samla(nu) {
   // IN MOTION: one line per project. The status file's state wins; subagents and sessions fill in.
   const rorSig = new Map();
   const bortaSlugs = new Set();
+  // Held run locks (run-lock.cjs): a task waiting with Needs: run is shown with the task that runs the app now.
+  const runLocks = runLock.held(ROOT);
   for (const [slug, h] of statusHuvud) {
     if (!['kör', 'frågar', 'fast'].includes(h.lage)) continue;
     const upp = lokaltDatum(h.uppdaterad);
@@ -619,7 +631,7 @@ function samla(nu) {
     rorSig.set(slug, {
       slug,
       vad: h.gorNu,
-      lage: behover ? `väntar: ${behover}` : borta ? `fast (${T.agentGone}, pid ${kor.pid})` : tyst ? `tyst ${alder(h.uppdaterad, nu)}` : h.lage === 'frågar' ? `frågar ${fragaId || ''}`.trim() : h.lage,
+      lage: behover ? `väntar: ${behover}${korLasText(behover, h.projekt || slug, runLocks)}` : borta ? `fast (${T.agentGone}, pid ${kor.pid})` : tyst ? `tyst ${alder(h.uppdaterad, nu)}` : h.lage === 'frågar' ? `frågar ${fragaId || ''}`.trim() : h.lage,
       sedan: h.uppdaterad,
       gorNu: h.gorNu,
       modell: '',
@@ -719,6 +731,7 @@ function samla(nu) {
     rorSig: [...rorSig.values()].map((r) => ({ ...r, namn: projektNamn(r.slug, register) })),
     korNu: korNuNamn(statusHuvud, nu, new Set([...[...rorSig.values()].filter((r) => r.behover).map((r) => r.slug), ...bortaSlugs])),
     doda,
+    runLocks,
     starStill,
     inkorg,
     filnamn: { inkorg: fmt.filnamn(ROOT, 'inkorg') },
@@ -867,6 +880,7 @@ function main() {
     rorSig: d.rorSig,
     vantarPa: vantarPer(d.rorSig),
     korNu: d.korNu,
+    runLocks: d.runLocks,
     starStill: d.starStill,
     inkorg: d.inkorg,
     filnamn: d.filnamn,

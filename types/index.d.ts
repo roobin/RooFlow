@@ -30,14 +30,15 @@ export type RadarAgent = {
   modell: string
   // Needs: in the status header (restart, deploy, B<n>, annat) and the group it belongs to; missing when the agent is not waiting.
   behover?: string
-  vantarPa?: 'restart' | 'deploy' | 'beslut' | 'annat'
+  vantarPa?: 'restart' | 'deploy' | 'run' | 'beslut' | 'annat'
   // The project key (rooflow.json) the agent belongs to; missing in older radar.json and for subagents.
   projekt?: string
 }
 
 // An agent that is waiting (scripts/radar.js, vantarPa in radar.json).
 export type RadarVantaPost = { slug: string; namn: string; projekt?: string; behover: string; sedan: string; gorNu: string }
-export type RadarVantarPa = { restart: RadarVantaPost[]; deploy: RadarVantaPost[]; beslut: RadarVantaPost[]; annat: RadarVantaPost[] }
+// run: waiting for the project's run lock (scripts/run-lock.cjs). Missing in an older radar.json.
+export type RadarVantarPa = { restart: RadarVantaPost[]; deploy: RadarVantaPost[]; run: RadarVantaPost[]; beslut: RadarVantaPost[]; annat: RadarVantaPost[] }
 
 export type RadarSkill = { namn: string; besk: string }
 
@@ -96,6 +97,8 @@ export type RadarData = {
   rorSig: RadarAgent[]
   // Agents with Needs: per group. Missing in older radar.json (the mod fills in empty lists).
   vantarPa: RadarVantarPa
+  // Held run locks (scripts/run-lock.cjs). Missing in an older radar.json.
+  runLocks?: { project: string; task: string; since: string }[]
   // Projects whose status file says Läge: kör and was updated in the last 2 hours (scripts/radar.js).
   korNu: string[]
   starStill: { mapp: string; slug?: string }[]

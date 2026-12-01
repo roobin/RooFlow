@@ -161,6 +161,7 @@ export const sv = {
   // Agents
   waitingForRestart: 'Väntar på omstart',
   waitingForDeploy: 'Väntar på deploy',
+  waitingForRun: 'Väntar på att få köra appen',
   waitingForDecision: 'Väntar på beslut',
   waitingForOther: 'Väntar på annat',
   restartButton: (project: string) => `Starta om ${project} och fortsätt (1 tur)`,
@@ -390,6 +391,7 @@ export const en: typeof sv = {
 
   waitingForRestart: 'Waiting for a restart',
   waitingForDeploy: 'Waiting for a deploy',
+  waitingForRun: 'Waiting to run the app',
   waitingForDecision: 'Waiting for a decision',
   waitingForOther: 'Waiting for something else',
   restartButton: (project) => `Restart ${project} and continue (1 turn)`,

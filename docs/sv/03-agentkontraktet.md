@@ -9,12 +9,16 @@ Kort:
   grenen i rapporten. Tower mergar med `scripts/worktree.cjs merge`; inget pushas.
 - Committa när något fungerar, om mappen är ett git-repo. Pusha aldrig om uppdraget inte säger det.
 - Läs aldrig hemligheter.
+- För ett projekt vars app bara kan köras en gång åt gången (`"singleRun": true` under `projects.<slug>` i `rooflow.json`) tar
+  agenten körlåset (`scripts/run-lock.cjs take <projekt> <uppdrag>`) innan den startar appen. Den som inte får det skriver
+  `Needs: run` och fortsätter med det som inte kräver appen; Radar visar den under "Väntar på att få köra appen", med uppdraget
+  som kör nu.
 - Statusfilen `status/<uppdrag>.md` i anteckningsboken börjar med:
 
 ```
 State: running | asking | done | stuck
 Doing: <en mening>
-Needs: restart | deploy | B<n> | <kort text>   (valfri, bara medan agenten väntar)
+Needs: restart | deploy | run | B<n> | <kort text>   (valfri, bara medan agenten väntar)
 Task: <uppdragets slug>
 Project: <projektet i projects.md>
 Owner: <personen som uppdraget tillhör>         (valfri)

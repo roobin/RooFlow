@@ -335,13 +335,13 @@ describe('Needs, beslut utan tur och svenska nycklar', () => {
 
   test('äldre radar.json utan vantarPa ger tomma grupper och 0 väntar', () => {
     const d = D()
-    expect(d.vantarPa).toEqual({ restart: [], deploy: [], beslut: [], annat: [] })
+    expect(d.vantarPa).toEqual({ restart: [], deploy: [], run: [], beslut: [], annat: [] })
     expect(antalVantar(d)).toBe(0)
     expect(bandDelar(d, null, sv).agenter).toBe('Agenter 1 kör')
   })
 
   test('bandet: Agenter N kör · M väntar, kort, en rad', () => {
-    const d = D({ restart: [P('a'), P('b')], deploy: [P('c')], beslut: [], annat: [P('d')] })
+    const d = D({ restart: [P('a'), P('b')], deploy: [P('c')], run: [], beslut: [], annat: [P('d')] })
     expect(antalVantar(d)).toBe(4)
     expect(bandDelar(d, null, sv).agenter).toBe('Agenter 1 kör, 4 väntar')
     expect(sammanfattning(d, null, sv)).toBe('Idag 1 · Agenter 1 kör, 4 väntar')

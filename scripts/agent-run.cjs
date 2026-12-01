@@ -93,6 +93,16 @@ function slut(rot, slug, pid, kod, mapp) {
   if (egen && p.lock) slappPidLas(p.lock, pid);
   else if (mapp) slappPidLas(lasFil(rot, mapp), pid);
   if (!egen) return;
+  // A run lock (run-lock.cjs) the run forgot to release goes with the run.
+  try {
+    const kor = path.join(rot, 'status', 'kor');
+    for (const f of fs.readdirSync(kor).filter((n) => n.endsWith('.run.lock'))) {
+      try {
+        const h = JSON.parse(fs.readFileSync(path.join(kor, f), 'utf8'));
+        if (h.task === slugAv(slug) && String(h.pid) === String(pid)) fs.unlinkSync(path.join(kor, f));
+      } catch { /* half-written or gone */ }
+    }
+  } catch { /* no folder */ }
   p.end = tid();
   p.code = Number(kod);
   fs.writeFileSync(pidFil(rot, slug), JSON.stringify(p) + '\n');

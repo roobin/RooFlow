@@ -65,6 +65,13 @@ opens its prompt with a runner note: where it is, which branch, and to rebase on
   (`agent-resume.sh` continues in the worktree by itself) and ask it to rebase. Then rebuild the built files and commit them.
   `worktree.cjs list <folder>` shows the worktrees, `worktree.cjs remove <folder> <task>` removes one whose branch is merged.
 
+**An app that runs one at a time.** When `projects.<slug>.singleRun` is `true` in `rooflow.json` (one database, one port or
+one sync that two running copies would fight over), agents may still code side by side in worktrees, but only one runs the app.
+Add to the task: "The app of <project> runs one at a time: take the run lock before you start it (see the contract)." An agent
+that does not get the lock writes `Needs: run`; Radar groups it under "Waiting to run the app" with the task that holds the lock.
+`run-lock.cjs release` names the tasks that wait: continue the first one with `agent-resume.sh`. A lock whose run has ended is
+free by itself.
+
 **A private project** (`private` in its category) never goes to the team space: leave out the team line above even if the
 project is in `team.sharedRepos`.
 

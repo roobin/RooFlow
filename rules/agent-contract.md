@@ -17,6 +17,10 @@ in a project's folder, started from the notebook or by the owner with a task.
 - Never read or print secrets: passwords, keys, tokens, or files that hold them. Never run the app to print its configuration.
   If a key name is needed, ask through a decision (below).
 - Never work against a production database unless the task says so in plain words.
+- If the task says the project's app runs one at a time, take the run lock before you start the app:
+  `ROOFLOW_ROOT={{NOTEBOOK}} node {{PLUGIN}}/scripts/run-lock.cjs take <project> <task>`. Exit code 4 means another task runs it:
+  write `Needs: run` in your status file and go on with what does not need the app; if nothing is left, end with the report and
+  say so under Blocked. When you are done with the app: `... run-lock.cjs release <project> <task>`.
 - The status file is your channel to the notebook. Do not try to message the owner or Tower (the session in the notebook) in any other way.
 
 ## The status file
@@ -27,7 +31,7 @@ when you finish. It starts with these lines, without bullets:
 ```
 State: running | asking | done | stuck
 Doing: <one sentence>
-Needs: restart | deploy | B<n> | <short free text>      (optional: only while you wait)
+Needs: restart | deploy | run | B<n> | <short free text>      (optional: only while you wait)
 Task: <the task's slug = this file's name>
 Project: <the project as named in projects.md>
 Owner: {{OWNER}}      (optional: the person the task belongs to)

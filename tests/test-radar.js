@@ -293,7 +293,7 @@ ok(fmt.nastaIdRe().exec('Next Id: B20')[1] === '20' && fmt.nastaIdRe().exec('Nä
   ok(sv.behover === 'B9' && sv.uppdrag === 'u' && sv.projekt === 'p', 'status header: the Swedish keys Behöver, Uppdrag, Projekt');
   const utan = r.tolkaStatusHuvud('State: running\nDoing: x\nUpdated: 2026-11-24 10:00\n');
   ok(utan.behover === '' && utan.uppdrag === '' && utan.projekt === '', 'a status header without the optional lines gives empty fields');
-  ok(r.vantarKategori('restart') === 'restart' && r.vantarKategori('Deploy') === 'deploy' && r.vantarKategori('B9') === 'beslut' && r.vantarKategori('python') === 'annat' && r.vantarKategori('free text') === 'annat', 'Needs values are grouped: restart, deploy, beslut (B<n>), annat');
+  ok(r.vantarKategori('restart') === 'restart' && r.vantarKategori('Deploy') === 'deploy' && r.vantarKategori('run') === 'run' && r.vantarKategori('B9') === 'beslut' && r.vantarKategori('python') === 'annat' && r.vantarKategori('free text') === 'annat', 'Needs values are grouped: restart, deploy, run, beslut (B<n>), annat');
   const per = r.vantarPer([{ slug: 'a', behover: 'restart', vantarPa: 'restart', sedan: 's', gorNu: 'g' }, { slug: 'b' }, { slug: 'c', behover: 'B1', vantarPa: 'beslut', sedan: '', gorNu: '' }]);
   ok(per.restart.length === 1 && per.beslut.length === 1 && per.deploy.length === 0 && per.annat.length === 0 && per.restart[0].namn === 'a', 'vantarPer: groups only lines with Needs');
   const bb = r.tolkaBeslut('## Öppna\n\n## With task\n- Id: B50\n- Datum: 2026-11-24\n- Projekt: project-a\n- Task: pa-cookies\n- Frågar: x\n- Beslut:\n\n## Without task\n- Id: B51\n- Datum: 2026-11-24\n- Projekt: project-a\n- Frågar: x\n- Beslut:\n');

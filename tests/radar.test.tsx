@@ -1148,13 +1148,14 @@ test('Väntar-grupper i Agenter-fliken och "M väntar" i bandet; restart-knappen
     vantarPa: {
       restart: [VANTA('gamma-cookies', 'restart'), { ...VANTA('gamma-sok', 'restart'), projekt: 'gamma' }],
       deploy: [VANTA('gamma-guide', 'deploy')],
+      run: [VANTA('gamma-db', 'run (gamma-api)')],
       beslut: [VANTA('gamma', 'B9')],
       annat: [],
     },
   })
   await $.command.run({ command: 'radar', args: '' })
   const band = await $.ui.mount({ ...BAND, plugin: PLUGIN })
-  expect((await band.find({ key: 'band-agenter' }))?.props.label).toBe('Agenter 1 kör, 4 väntar')
+  expect((await band.find({ key: 'band-agenter' }))?.props.label).toBe('Agenter 1 kör, 5 väntar')
   await band.unmount()
   for (const surface of ['desktop', 'mobile'] as const) {
     const ui = await $.ui.mount({ ...PANE, surface, plugin: PLUGIN })
@@ -1162,6 +1163,8 @@ test('Väntar-grupper i Agenter-fliken och "M väntar" i bandet; restart-knappen
     expect(await ui.find({ label: /^▾ Väntar på omstart \(2\)$/ })).toBeDefined()
     expect(await ui.find({ label: /^▾ Väntar på deploy \(1\)$/ })).toBeDefined()
     expect(await ui.find({ label: /^▾ Väntar på beslut \(1\)$/ })).toBeDefined()
+    expect(await ui.find({ label: /^▾ Väntar på att få köra appen \(1\)$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /gamma-db · run \(gamma-api\)/ })).toBeDefined()
     expect(await ui.find({ key: 'ag-rubrik-vantar-annat' })).toBeUndefined()
     expect(await ui.find({ type: 'Text', text: /gamma-cookies/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /gamma · B9 · sedan 2030-02-25 10:00/ })).toBeDefined()

@@ -8,12 +8,16 @@ Every agent Tower starts gets the contract in its brief. The whole text is the p
   finishes and writes the branch in the report. Tower merges with `scripts/worktree.cjs merge`; nothing is pushed.
 - Commit when something works, if the folder is a git repository. Never push unless the task says so.
 - Never read secrets.
+- For a project whose app runs one at a time (`"singleRun": true` under `projects.<slug>` in `rooflow.json`), the agent takes
+  the run lock (`scripts/run-lock.cjs take <project> <task>`) before it starts the app. One that does not get it writes
+  `Needs: run` and goes on with what does not need the app; Radar shows it under "Waiting to run the app", with the task that
+  runs it now.
 - The status file `status/<task>.md` in the notebook starts with:
 
 ```
 State: running | asking | done | stuck
 Doing: <one sentence>
-Needs: restart | deploy | B<n> | <short text>   (optional, only while the agent waits)
+Needs: restart | deploy | run | B<n> | <short text>   (optional, only while the agent waits)
 Task: <the task's slug>
 Project: <the project in projects.md>
 Owner: <the person the task belongs to>         (optional)

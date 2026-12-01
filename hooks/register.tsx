@@ -1286,10 +1286,11 @@ async function agentFlik($: EngineInterface, inst: Inst, d: RadarData, els: any)
   // The reports are what the owner needs to read; the subagents are routine jobs and come last.
   const rapporter = rapportOrdning(d.agenter.rapporter)
   // Agents that wait (Needs: in the status header), grouped at the top. An older radar.json has no vantarPa: then no groups.
-  const vantar = d.vantarPa ?? { restart: [], deploy: [], beslut: [], annat: [] }
-  const vantarGrupper: { nyckel: 'restart' | 'deploy' | 'beslut' | 'annat'; rubrik: string }[] = [
+  const vantar = d.vantarPa ?? { restart: [], deploy: [], run: [], beslut: [], annat: [] }
+  const vantarGrupper: { nyckel: 'restart' | 'deploy' | 'run' | 'beslut' | 'annat'; rubrik: string }[] = [
     { nyckel: 'restart', rubrik: S.waitingForRestart },
     { nyckel: 'deploy', rubrik: S.waitingForDeploy },
+    { nyckel: 'run', rubrik: S.waitingForRun },
     { nyckel: 'beslut', rubrik: S.waitingForDecision },
     { nyckel: 'annat', rubrik: S.waitingForOther },
   ]
@@ -1336,7 +1337,7 @@ async function agentFlik($: EngineInterface, inst: Inst, d: RadarData, els: any)
                   {farg(f, agentProjekt(v.slug, v.projekt), Text)}
                   <Text>
                     <Text bold>{v.slug}</Text>
-                    {g.nyckel === 'beslut' || g.nyckel === 'annat' ? ` · ${v.behover}` : ''}
+                    {g.nyckel === 'beslut' || g.nyckel === 'annat' || g.nyckel === 'run' ? ` · ${v.behover}` : ''}
                     {v.sedan ? S.sinceTime(tidKort(v.sedan)) : ''}
                   </Text>
                 </Box>

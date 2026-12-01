@@ -33,6 +33,7 @@ export function tolkaRadarJson(text: string): RadarData | null {
     vantarPa: {
       restart: d.vantarPa?.restart ?? [],
       deploy: d.vantarPa?.deploy ?? [],
+      run: d.vantarPa?.run ?? [],
       beslut: d.vantarPa?.beslut ?? [],
       annat: d.vantarPa?.annat ?? [],
     },
@@ -105,7 +106,7 @@ export function bandDelar(d: RadarData, kontext: number | null, S: Strings): { i
 // Agents waiting for something (Needs), all groups. Data from an older radar.json has no groups: 0.
 export function antalVantar(d: RadarData): number {
   const v = d.vantarPa
-  return v ? (v.restart?.length ?? 0) + (v.deploy?.length ?? 0) + (v.beslut?.length ?? 0) + (v.annat?.length ?? 0) : 0
+  return v ? (v.restart?.length ?? 0) + (v.deploy?.length ?? 0) + (v.run?.length ?? 0) + (v.beslut?.length ?? 0) + (v.annat?.length ?? 0) : 0
 }
 
 // The Agents tab counts as the band does: running = korNu (State: running, updated within 2 h, not waiting),
