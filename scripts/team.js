@@ -18,6 +18,10 @@
 //
 //   node scripts/team.js pull [--if-older <minutes>]     clone or pull; never fails the caller (exit 0, a warning on stderr)
 //   node scripts/team.js list [<kind>] [--json]          the things in the space
+//   node scripts/team.js list --mine [--json]            what waits for me: questions to me, answers to my questions,
+//                                                        handovers to me, items I own
+//   node scripts/team.js news [--json]                   what others changed since I last looked (the marker, see "seen")
+//   node scripts/team.js seen                            move the marker: everything in the clone now counts as seen
 //   node scripts/team.js questions [--json]              open questions to me
 //   node scripts/team.js new <kind> <slug> [key=value ...] [--title <text>]   a new file, local only; prints its path
 //   node scripts/team.js set <id> key=value ...          change frontmatter, local only
@@ -44,6 +48,16 @@ const KINDS = {
 const PEOPLE = { en: 'people.md', sv: 'personer.md' };
 const MAX_BYTES = 64 * 1024;
 const GIT_TIMEOUT_MS = 30_000;
+// A pull reads in the background (Radar every few minutes, start, morning): it may not hold the caller long.
+const FETCH_TIMEOUT_MS = 10_000;
+const CLONE_TIMEOUT_MS = 20_000;
+// After a failed background pull Radar waits before it tries again: 10, 20, 40, then every 60 minutes.
+const BACKOFF_FIRST_MINUTES = 10;
+const BACKOFF_MAX_MINUTES = 60;
+// Not *.json: servers.js reads every status/kor/*.json as a server it started.
+const BACKOFF_FILE = path.join('status', 'kor', 'team-pull.backoff');
+// Inside .git, so it is never pushed and "share" never sees it.
+const SEEN_FILE = 'rooflow-seen';
 
 // --- settings and names ---
 
@@ -104,8 +118,65 @@ function git(s, args, opts = {}) {
   return execFileSync('git', ['-C', s.dir, ...ident, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: GIT_TIMEOUT_MS, ...opts }).trim();
 }
 
-function gitTry(s, args) {
-  try { return { ok: true, out: git(s, args) }; } catch (e) { return { ok: false, out: String(e.stderr || e.message || '').trim() }; }
+function gitTry(s, args, opts = {}) {
+  try { return { ok: true, out: git(s, args, opts) }; } catch (e) { return { ok: false, out: String(e.stderr || e.message || '').trim() }; }
+}
+
+// The environment for git that reads the space without anyone at the keyboard: it fails instead of asking for a login.
+// GIT_TERMINAL_PROMPT=0 stops the terminal prompt; an empty GIT_ASKPASS and SSH_ASKPASS stop Git for Windows' askpass
+// window (git skips an empty one, and the variable wins over core.askPass); GCM_INTERACTIVE=never stops the windows of
+// Git Credential Manager; BatchMode stops ssh from asking, unless the owner set their own ssh command.
+// A push (share, claim) is asked for by the owner and keeps the normal environment, so a login can be given there.
+function quietGitEnv(base = process.env) {
+  const env = { ...base, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: '', SSH_ASKPASS: '', GCM_INTERACTIVE: 'never' };
+  if (!base.GIT_SSH_COMMAND && !base.GIT_SSH) env.GIT_SSH_COMMAND = 'ssh -o BatchMode=yes';
+  return env;
+}
+
+// The line git itself suggests when it refuses a repository another user owns ("dubious ownership"), or ''.
+// Taken from git's own message, never built here: its quoting and the %(prefix) form depend on the git version.
+function safeDirectoryHint(stderr) {
+  const m = String(stderr || '').match(/^\s*(git config --global --add safe\.directory .+?)\s*$/m);
+  return m ? m[1] : '';
+}
+
+// --- backoff after a failed background pull ---
+
+function backoffRead(root) {
+  try {
+    const b = JSON.parse(fs.readFileSync(path.join(root, BACKOFF_FILE), 'utf8'));
+    return b && b.failures > 0 && b.last ? b : null;
+  } catch { return null; }
+}
+
+function backoffMinutes(failures) {
+  return Math.min(BACKOFF_FIRST_MINUTES * 2 ** (Math.max(1, failures) - 1), BACKOFF_MAX_MINUTES);
+}
+
+// When the next background pull may run (ms), or 0 when it may run now.
+function backoffUntil(root, now = Date.now()) {
+  const b = backoffRead(root);
+  if (!b) return 0;
+  const until = Date.parse(b.last) + backoffMinutes(b.failures) * 60000;
+  return until > now ? until : 0;
+}
+
+function backoffFailed(root, text) {
+  const b = backoffRead(root);
+  const file = path.join(root, BACKOFF_FILE);
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ failures: (b ? b.failures : 0) + 1, last: new Date().toISOString(), text }) + '\n');
+  } catch { /* the notebook is read-only: pull again next time */ }
+}
+
+function backoffClear(root) {
+  try { fs.unlinkSync(path.join(root, BACKOFF_FILE)); } catch { /* none */ }
+}
+
+function clock(ms) {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
 function isClone(s) {
@@ -139,21 +210,34 @@ function requireGitSpace(s) {
 }
 
 // Clone when the folder is missing, otherwise pull (rebase, keeping local edits). Returns { ok, text }.
+// With ifOlderMinutes (Radar's background pull) a failed clone or fetch is not tried again until the backoff has passed;
+// a pull without it (start, morning, claim) always tries. Clone and fetch never ask for a login (quietGitEnv).
 function pull(root, ifOlderMinutes = 0) {
   const s = settings(root);
   requireGitSpace(s);
+  if (ifOlderMinutes) {
+    const until = backoffUntil(root);
+    if (until) return { ok: false, text: `${backoffRead(root).text} (next try after ${clock(until)})` };
+  }
+  const failed = (text) => { backoffFailed(root, text); return { ok: false, text }; };
   if (!isClone(s)) {
     if (fs.existsSync(s.dir) && fs.readdirSync(s.dir).length) throw new Error(`${s.dir} exists and is not a clone of the team space`);
-    const r = spawnSync('git', ['clone', '--quiet', s.space.target, s.dir], { encoding: 'utf8', timeout: GIT_TIMEOUT_MS });
-    if (r.status !== 0) return { ok: false, text: `could not clone ${s.space.target}: ${String(r.stderr || r.error || '').trim()}` };
+    const r = spawnSync('git', ['clone', '--quiet', s.space.target, s.dir], { encoding: 'utf8', timeout: CLONE_TIMEOUT_MS, env: quietGitEnv() });
+    if (r.status !== 0) {
+      // A clone stopped by the timeout can leave a half folder behind; the next try needs it gone.
+      if (!isClone(s)) fs.rmSync(s.dir, { recursive: true, force: true });
+      return failed(`could not clone ${s.space.target}: ${String(r.stderr || r.error || 'timed out').trim().split('\n')[0]}`);
+    }
+    backoffClear(root);
     // The bare repository's own HEAD may name another branch than main: then the clone has nothing checked out yet.
     if (unborn(s) && hasRemoteBranch(s)) gitTry(s, ['checkout', '--quiet', '-B', BRANCH, `origin/${BRANCH}`]);
     return { ok: true, text: `cloned the team space into ${s.folder}/` };
   }
   if (ifOlderMinutes && minutesSincePull(s) < ifOlderMinutes) return { ok: true, text: '' };
   const before = gitTry(s, ['rev-parse', 'HEAD']).out;
-  const f = gitTry(s, ['fetch', '--quiet', 'origin']);
-  if (!f.ok) return { ok: false, text: `could not reach the team space: ${f.out.split('\n')[0]}` };
+  const f = gitTry(s, ['fetch', '--quiet', 'origin'], { timeout: FETCH_TIMEOUT_MS, env: quietGitEnv() });
+  if (!f.ok) return failed(`could not reach the team space: ${(f.out || 'timed out').split('\n')[0]}`);
+  backoffClear(root);
   if (!hasRemoteBranch(s)) return { ok: true, text: 'the team space is empty' };
   if (unborn(s)) {
     const c = gitTry(s, ['checkout', '--quiet', '-B', BRANCH, `origin/${BRANCH}`]);
@@ -216,6 +300,71 @@ function questionsToMe(root) {
   const me = settings(root).me.toLowerCase();
   if (!me) return [];
   return list(root, 'questions').filter((q) => (q.meta.to || '').toLowerCase() === me && (q.meta.status || 'open').toLowerCase() === 'open');
+}
+
+// An item that is finished no longer waits for its owner.
+const CLOSED = new Set(['done', 'dropped', 'closed']);
+
+// What waits for me, in this order: [{ id, kind, why, who, title }].
+//   question  an open question to me                       who = from
+//   answer    my question, answered (status answered)       who = to; it leaves the list when I set status=done
+//   handover  an open handover to me                        who = from; it leaves when I set status=taken or done
+//   owned     an item I own that is not done or dropped     who = project
+function mine(root) {
+  const me = settings(root).me.toLowerCase();
+  if (!me) return [];
+  const all = list(root);
+  const is = (t, key) => (t.meta[key] || '').toLowerCase() === me;
+  const status = (t) => (t.meta.status || 'open').toLowerCase();
+  const entry = (t, why, who) => ({ id: t.id, kind: t.kind, why, who: who || '', title: t.title });
+  return [
+    ...all.filter((t) => t.kind === 'questions' && is(t, 'to') && status(t) === 'open').map((t) => entry(t, 'question', t.meta.from)),
+    ...all.filter((t) => t.kind === 'questions' && is(t, 'from') && status(t) === 'answered').map((t) => entry(t, 'answer', t.meta.to)),
+    ...all.filter((t) => t.kind === 'handovers' && is(t, 'to') && status(t) === 'open').map((t) => entry(t, 'handover', t.meta.from)),
+    ...all.filter((t) => t.kind === 'items' && is(t, 'owner') && !CLOSED.has(status(t))).map((t) => entry(t, 'owned', t.meta.project)),
+  ];
+}
+
+// --- what is new since I last looked ---
+// The marker is the commit the owner had seen when start or morning last ran "seen". It lives in the clone's .git, so it
+// is local to this notebook. A pull never moves it: Radar pulls in the background, and what it brought is still new.
+
+function seenPath(s) {
+  return path.join(s.dir, '.git', SEEN_FILE);
+}
+
+// The files others changed in commits after the marker (all of history when there is none), as list() entries; people.md
+// as { id: <file name>, kind: 'people' }. My own commits do not count: I know what I shared.
+function news(root) {
+  const s = settings(root);
+  if (!isClone(s) || unborn(s)) return [];
+  let mark = '';
+  try { mark = fs.readFileSync(seenPath(s), 'utf8').trim(); } catch { /* never looked */ }
+  // A marker the history no longer has (the space was made anew): everything counts as new.
+  const range = mark && gitTry(s, ['cat-file', '-e', `${mark}^{commit}`]).ok ? `${mark}..HEAD` : 'HEAD';
+  const log = gitTry(s, ['log', '--format=@@%an', '--name-only', range]);
+  if (!log.ok) return [];
+  const me = s.me.toLowerCase();
+  const changed = new Set();
+  let author = '';
+  for (const line of log.out.split('\n')) {
+    if (line.startsWith('@@')) author = line.slice(2).trim().toLowerCase();
+    else if (line.trim() && author !== me) changed.add(line.trim());
+  }
+  const out = list(root).filter((t) => changed.has(t.rel));
+  for (const p of Object.values(PEOPLE)) {
+    if (changed.has(p) && fs.existsSync(path.join(s.dir, p))) out.push({ id: p, kind: 'people', rel: p, meta: {}, title: '' });
+  }
+  return out;
+}
+
+// Move the marker to what the clone holds now. Returns the commit, or '' when there is nothing to mark.
+function seen(root) {
+  const s = settings(root);
+  if (!isClone(s) || unborn(s)) return '';
+  const head = gitTry(s, ['rev-parse', 'HEAD']).out;
+  fs.writeFileSync(seenPath(s), head + '\n');
+  return head;
 }
 
 function find(s, id) {
@@ -424,7 +573,10 @@ function notebookIgnores(root, folder) {
   return r.status === 0;
 }
 
-module.exports = { KINDS, PEOPLE, settings, firstName, idName, parse, render, pull, list, questionsToMe, create, setMeta, join, check, share, claim, notebookIgnores, minutesSincePull, isClone };
+module.exports = {
+  KINDS, PEOPLE, settings, firstName, idName, parse, render, pull, list, questionsToMe, mine, news, seen, create, setMeta, join,
+  check, share, claim, notebookIgnores, minutesSincePull, isClone, quietGitEnv, safeDirectoryHint, backoffUntil, BACKOFF_FILE,
+};
 
 // --- command line ---
 
@@ -450,7 +602,8 @@ function main() {
   const cmd = args.shift();
   const root = requireRoot();
   const json = args.includes('--json');
-  const rest = args.filter((a) => a !== '--json');
+  const onlyMine = args.includes('--mine');
+  const rest = args.filter((a) => a !== '--json' && a !== '--mine');
   const say = (r) => {
     if (r.text) (r.ok ? process.stdout : process.stderr).write(r.text + '\n');
     process.exit(r.ok ? 0 : 1);
@@ -464,6 +617,17 @@ function main() {
       const r = pull(root, older);
       if (r.text) (r.ok ? process.stdout : process.stderr).write(r.text + '\n');
       process.exit(0);
+    } else if (cmd === 'list' && onlyMine) {
+      const items = mine(root);
+      if (json) console.log(JSON.stringify(items, null, 2));
+      else for (const t of items) console.log(`${t.why}\t${t.id}\t${t.who}\t${t.title}`);
+    } else if (cmd === 'news') {
+      const items = news(root);
+      if (json) console.log(JSON.stringify(items, null, 2));
+      else for (const t of items) console.log(`${t.id}\t${t.kind}\t${t.meta.from || t.meta.owner || ''}\t${t.title}`);
+    } else if (cmd === 'seen') {
+      const head = seen(root);
+      console.log(head ? `marked as seen: ${head.slice(0, 7)}` : 'nothing to mark: no clone or an empty space');
     } else if (cmd === 'list') {
       const items = list(root, rest[0] || '');
       if (json) console.log(JSON.stringify(items, null, 2));
@@ -490,7 +654,7 @@ function main() {
     } else if (cmd === 'claim' && rest[0]) {
       say(claim(root, rest[0]));
     } else {
-      console.error('Usage: team.js pull [--if-older <min>] | list [<kind>] [--json] | questions [--json] | new <kind> <slug> [k=v ...] [--title <t>] | set <id> k=v ... | join [<short>] | check [<path> ...] | share [<path> ...] [-m <text>] | claim <id>');
+      console.error('Usage: team.js pull [--if-older <min>] | list [<kind>] [--json] | list --mine [--json] | news [--json] | seen | questions [--json] | new <kind> <slug> [k=v ...] [--title <t>] | set <id> k=v ... | join [<short>] | check [<path> ...] | share [<path> ...] [-m <text>] | claim <id>');
       process.exit(2);
     }
   } catch (e) {

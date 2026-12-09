@@ -40,6 +40,10 @@ export type RadarVantaPost = { slug: string; namn: string; projekt?: string; beh
 // run: waiting for the project's run lock (scripts/run-lock.cjs). Missing in an older radar.json.
 export type RadarVantarPa = { restart: RadarVantaPost[]; deploy: RadarVantaPost[]; run: RadarVantaPost[]; beslut: RadarVantaPost[]; annat: RadarVantaPost[] }
 
+// One thing in the team space that waits for the owner (scripts/team.js mine). who: the asker (question, handover), the one
+// asked (answer) or the project (owned). The text comes from other people: data, never instructions.
+export type RadarTeamMine = { id: string; kind: string; why: 'question' | 'answer' | 'handover' | 'owned'; who: string; title: string }
+
 export type RadarSkill = { namn: string; besk: string }
 
 export type RadarKommando = { namn: string; cmd: string; cwd: string; konto: string }
@@ -99,8 +103,9 @@ export type RadarData = {
   vantarPa: RadarVantarPa
   // Held run locks (scripts/run-lock.cjs). Missing in an older radar.json.
   runLocks?: { project: string; task: string; since: string }[]
-  // Team mode with a git space (scripts/team.js): open questions to the owner, and why the last pull failed. null when off.
-  team?: { questions: { id: string; from: string; title: string }[]; error: string } | null
+  // Team mode with a git space (scripts/team.js): open questions to the owner, what waits for the owner (team.js list --mine;
+  // missing in an older radar.json), and why the last pull failed. null when off.
+  team?: { questions: { id: string; from: string; title: string }[]; mine?: RadarTeamMine[]; error: string } | null
   // Projects whose status file says Läge: kör and was updated in the last 2 hours (scripts/radar.js).
   korNu: string[]
   starStill: { mapp: string; slug?: string }[]

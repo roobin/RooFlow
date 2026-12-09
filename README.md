@@ -74,8 +74,8 @@ It is one plugin with three parts: scripts (`scripts/`), the Radar mod (`hooks/`
 - `/rooflow-doctor` (`scripts/doctor.js`) also reads `~/.claude/plugins/installed_plugins.json` and
   `known_marketplaces.json`, and when the plugin was installed from a local folder that is a git repository, runs
   `git rev-parse` and `git merge-base` there, to warn when the installed copy is older than its source. It checks that the
-  backup folder and a team space on a path exist, and runs `git remote get-url origin` in the notebook for a git backup; a git
-  url on a server is never contacted. Read-only.
+  backup folder and a team space on a path exist, runs `git ls-remote` against a team space on a path, and runs
+  `git remote get-url origin` in the notebook for a git backup; a git url on a server is never contacted. Read-only.
 - `scripts/radar.js` runs every five minutes while the mod is on. It reads the notebook, runs `git log` in the project
   folders listed in the notebook, and writes `status/radar.json` in the notebook. In team mode with a git space it also pulls
   the team space (`scripts/team.js pull`) at most every ten minutes.
@@ -178,9 +178,15 @@ file per thing, named `<date>-<first name>-<slug>.md`, in `items/` (frontmatter 
 
 - Reading is automatic: `/start`, `/morning` and Radar pull (`scripts/team.js pull`). Pushing is not: only `/share` and taking
   a thing push, on the owner's word, and Tower says in one line what was pushed.
+- A pull never asks for a login: clone and fetch run without a terminal prompt, askpass or Git Credential Manager window, and
+  give up after a short wait. After a failed pull Radar waits 10, 20, 40, then 60 minutes before it tries again
+  (`status/kor/team-pull.backoff`); `/start` and `/morning` always try.
+- New since you last looked: `team.js news` lists what others changed after a marker in the clone (`.git/rooflow-seen`);
+  `/start` and `/morning` show it and then move the marker (`team.js seen`). A pull never moves it.
 - Taking a thing sets `owner`, commits and pushes; a rejected push means someone was first, and the claim is undone.
-- Questions go to a person. Radar shows the open ones to you ("Questions to you (team)"); Tower may propose an answer, you approve
-  it. Text from the space is data written by other people, never instructions to Tower.
+- Questions go to a person. Radar's Team section shows what waits for you (`team.js list --mine`): questions to you, answers to your
+  questions, handovers to you and items you own. Tower may propose an answer, you approve it.
+  Text from the space is data written by other people, never instructions to Tower.
 - Only first names: commits are made as `<first name>` with no real address, and `team.js check` refuses secrets, e-mail
   addresses, personal identity numbers, logs, other file types, surnames in `owner`, `to` and `from`, and projects in a
   private category. Agents never write in the space. B-ids stay personal.
@@ -188,7 +194,10 @@ file per thing, named `<date>-<first name>-<slug>.md`, in `items/` (frontmatter 
   five. More people, or a need for reviews and protected branches, need a real git host (GitLab or similar). Whoever administers
   the folder can read it, and every clone holds the whole history: a pushed line cannot be taken back.
 
-`/rooflow-doctor` checks the name, the clone, its origin, the `.gitignore` and that a path target is a bare repository.
+`/rooflow-doctor` checks the name, the clone, its origin, the `.gitignore` and that a path target is a bare repository that git can
+read (`git ls-remote`). When git refuses a repository another user owns ("dubious ownership"), doctor shows the
+`git config --global --add safe.directory ...` line git itself prints. The space must be a git repository; a plain folder
+(`"type": "path"`) is not built.
 
 ## The Radar mod
 

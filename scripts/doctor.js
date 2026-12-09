@@ -11,7 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { execFileSync } = require('child_process');
+const { execFileSync, spawnSync } = require('child_process');
 const fmt = require('./format');
 const register = require('./register');
 const { hittaClaude, windowsSokvag } = require('./claude-cli');
@@ -92,6 +92,9 @@ const TEXT = {
     teamCloneOther: (dir, url) => `${dir}/ is a clone of ${url}, not of team.space`,
     teamNotIgnored: (dir) => `the notebook's .gitignore does not hold "${dir}/": the notebook's own git would take in the team clone`,
     teamCloneOk: (dir) => `the team clone in ${dir}/ follows team.space`,
+    teamGitReads: (t) => `git can read team.space ${t} (git ls-remote)`,
+    teamGitFails: (t, why) => `git cannot read team.space ${t}: ${why}`,
+    teamSafeDir: (t, line) => `git refuses team.space ${t}: another user owns it ("dubious ownership"). Git's own fix, run once in Git Bash: ${line}`,
     growth: (lista) => `files that grow: ${lista}. /cleanup rotates journal and subagents by month; /handover rewrites handover.md short`,
     growthOk: (lista) => `no file grows past its limit (${lista})`,
     backupNoTarget: 'backup.type is folder, but backup.target is empty: nothing is copied. Run /rooflow-setup again',
@@ -167,6 +170,9 @@ const TEXT = {
     teamCloneOther: (dir, url) => `${dir}/ är en klon av ${url}, inte av team.space`,
     teamNotIgnored: (dir) => `anteckningsbokens .gitignore saknar "${dir}/": anteckningsbokens egen git skulle ta in team-klonen`,
     teamCloneOk: (dir) => `team-klonen i ${dir}/ följer team.space`,
+    teamGitReads: (t) => `git kan läsa team.space ${t} (git ls-remote)`,
+    teamGitFails: (t, why) => `git kan inte läsa team.space ${t}: ${why}`,
+    teamSafeDir: (t, line) => `git vägrar team.space ${t}: en annan användare äger den ("dubious ownership"). Gits egen lösning, kör en gång i Git Bash: ${line}`,
     growth: (lista) => `filer som växer: ${lista}. /cleanup roterar journal och subagents per månad; /handover skriver om handover.md kort`,
     growthOk: (lista) => `ingen fil växer över sin gräns (${lista})`,
     backupNoTarget: 'backup.type är folder, men backup.target är tom: inget kopieras. Kör /rooflow-setup igen',
@@ -490,6 +496,19 @@ function team() {
   const arRepo = fs.existsSync(path.join(mal, '.git')) || (fs.existsSync(path.join(mal, 'HEAD')) && fs.existsSync(path.join(mal, 'objects')));
   if (type === 'git' && !arRepo) return varna(T.teamNotBare(target));
   ok(T.teamSpaceOk(type, target));
+  if (type === 'git') teamLsRemote(target);
+}
+
+// A bare repository on a path: can git itself read it? On a network folder another user often owns the repository, and
+// git refuses it until it is added to safe.directory. The fix shown is the line git prints, never one made up here.
+// Reading a path is not a network call to a server, and it never asks for a login (team.js quietGitEnv).
+function teamLsRemote(target) {
+  const r = spawnSync('git', ['ls-remote', '--heads', target], { encoding: 'utf8', timeout: 10_000, env: teamModul.quietGitEnv(), cwd: ROT, windowsHide: true });
+  if (r.status === 0) return ok(T.teamGitReads(target));
+  const err = String(r.stderr || (r.error && r.error.message) || 'timed out').trim();
+  const line = teamModul.safeDirectoryHint(err);
+  if (line) return varna(T.teamSafeDir(target, line));
+  varna(T.teamGitFails(target, err.split(/\r?\n/)[0]));
 }
 
 // The local clone of a git space (scripts/team.js): the first name, the clone itself, its origin and the notebook's .gitignore.

@@ -118,16 +118,20 @@ Say in one line that the backup ran, or what failed.
 ## 9. Team mode (experimental)
 
 "Do you share this notebook's work with a team? Off by default: nothing is shared until you turn it on. Team mode is experimental. (on / off)"
-If **on**, ask one thing at a time: where the shared space is (`git` repository url, or a network `path`), and which projects' repositories
+If **on**, ask one thing at a time: where the shared space is (a git repository: its url, or the path of a bare repository on a
+network folder), and which projects' repositories
 are shared (names from `projects.md`, comma-separated). Pull requests are the default for shared repositories (an agent works on a
 branch and the owner opens the pull request); ask only whether to keep that. Saved as
-`"team": { "enabled": true, "space": { "type": "git" | "path", "target": "..." }, "sharedRepos": ["slug", ...], "prRules": true }`.
+`"team": { "enabled": true, "space": { "type": "git", "target": "..." }, "sharedRepos": ["slug", ...], "prRules": true }`.
+A plain shared folder without git (`"type": "path"`) is not built yet: do not offer it. If the owner asks for one, say so in one
+line and propose a bare repository on that folder instead.
 Everything works as before; only what the owner or a skill sends to the space is shared. Never put the shared space's credentials in a file.
 The shared space is best a git repository (`"type": "git"`, the `share` skill): a url, or the path of a bare repository on a network
 folder that one person makes once with `git init --bare --initial-branch=main <path>`. Each notebook clones it into `team/`
 (`team.folder` overrides it), so add `team/` to the notebook's `.gitignore`. Team mode needs `name` (the first name goes into the
 space). Say in one line: a bare repository on a network folder works for a few people (about two to five); more people need a real
-git host. Pull it once with `node <plugin>/scripts/team.js pull`.
+git host. Pull it once with `node <plugin>/scripts/team.js pull`, then run `/rooflow-doctor`: it checks that git can read a space on
+a path, and when git refuses a repository another user owns ("dubious ownership") it shows the one line git itself suggests.
 A project whose category has `private` (step 12) is never shared: do not offer it, and if the owner names one, leave it out of
 `sharedRepos` and say why in one line. `node <plugin>/scripts/categories.js project <slug>` tells a project's category.
 

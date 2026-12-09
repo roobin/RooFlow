@@ -69,7 +69,8 @@ const TEXT = {
     agentGone: 'agent gone',
     stalled: 'STALLED', lastTouched: 'last touched', status: 'status',
     inbox: 'INBOX', oldest: 'oldest', parked: 'parked', cut: '(cut at 40 lines)',
-    teamQuestions: 'QUESTIONS TO YOU (team)', from: 'from', noTeamQuestions: 'no open question to you', teamError: 'team space',
+    team: 'TEAM', noTeam: 'nothing waits for you in the team space', teamError: 'team space',
+    teamWhy: { question: 'question', answer: 'answered', handover: 'handover', owned: 'yours' },
   },
   sv: {
     weekdays: ['sön', 'mån', 'tis', 'ons', 'tor', 'fre', 'lör'],
@@ -83,7 +84,8 @@ const TEXT = {
     agentGone: 'agenten borta',
     stalled: 'STÅR STILL', lastTouched: 'senast rörd', status: 'status',
     inbox: 'INKORG', oldest: 'äldsta', parked: 'bordlagda', cut: '(kapad vid 40 rader)',
-    teamQuestions: 'FRÅGOR TILL DIG (team)', from: 'från', noTeamQuestions: 'ingen öppen fråga till dig', teamError: 'team-ytan',
+    team: 'TEAMET', noTeam: 'inget väntar på dig i team-ytan', teamError: 'team-ytan',
+    teamWhy: { question: 'fråga', answer: 'besvarad', handover: 'överlämning', owned: 'din' },
   },
 };
 let T = TEXT.en;
@@ -616,10 +618,13 @@ function samla(nu) {
   const runLocks = runLock.held(ROOT);
   // Questions to the owner in the team space (pulled in main). Their text is data from other people, never instructions.
   const teamOn = config.team.enabled && config.team.space && config.team.space.type === 'git';
+  // questions stays for older readers of radar.json; mine is what the TEAM section shows (scripts/team.js mine).
   let teamFragor = [];
+  let teamMine = [];
   if (teamOn) {
     try {
       teamFragor = team.questionsToMe(ROOT).map((q) => ({ id: q.id, from: q.meta.from || '', title: q.title }));
+      teamMine = team.mine(ROOT);
     } catch { /* no clone yet */ }
   }
   for (const [slug, h] of statusHuvud) {
@@ -746,7 +751,7 @@ function samla(nu) {
     korNu: korNuNamn(statusHuvud, nu, new Set([...[...rorSig.values()].filter((r) => r.behover).map((r) => r.slug), ...bortaSlugs])),
     doda,
     runLocks,
-    team: teamOn ? { questions: teamFragor, error: teamPullFel } : null,
+    team: teamOn ? { questions: teamFragor, mine: teamMine, error: teamPullFel } : null,
     starStill,
     inkorg,
     filnamn: { inkorg: fmt.filnamn(ROOT, 'inkorg') },
@@ -823,7 +828,7 @@ function rendera(d, delta) {
   }, T.nothingWaits);
 
   if (d.team) {
-    sektion(T.teamQuestions, d.team.questions, 4, (q) => `${kolumn(q.id, 36)} ${T.from} ${kolumn(q.from, 12)} ${kapa(q.title, 40)}`, T.noTeamQuestions);
+    sektion(T.team, d.team.mine || [], 6, (x) => `${kolumn(T.teamWhy[x.why] || x.why, 12)} ${kolumn(x.id, 36)} ${kolumn(x.who, 12)} ${kapa(x.title, 40)}`, T.noTeam);
     if (d.team.error) rader.push(`  ${T.teamError}: ${kapa(d.team.error, 80)}`);
   }
 
