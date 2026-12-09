@@ -70,6 +70,12 @@ function kor(skript, args) {
     fs.writeFileSync(dalig, block('options').replace('- Decision:', '- Options: a) yes; b) **(suggestion)** no\n- Decision:'));
     const r4 = await kor(nytt, [dalig]);
     ok(r4.kod === 0 && r4.err === '', 'a block with Options gives no warning');
+    fs.writeFileSync(dalig, block('no decision line').replace('\n- Decision:', ''));
+    const r5 = await kor(nytt, [dalig]);
+    const utanBeslut = lasf('decisions.md').split(/\n(?=## )/).find((x) => x.includes(`- Id: ${r5.ut}\n`)) || '';
+    ok(r5.kod === 0 && /- Decision:\s*$/.test(utanBeslut.trim() + ' '), 'a block without a Decision line gets one, so it can be decided');
+    const r6 = await kor(arkivera, [r5.ut, 'a, test 2026-12-09']);
+    ok(r6.kod === 0, 'that block can be archived (not "not open")');
 
     // Team mode: a block without Owner gets the notebook's name; with an Owner line or without team mode it is left as it is.
     const blockMed = (id) => lasf('decisions.md').split(/\n(?=## )/).find((x) => x.includes(`- Id: ${id}\n`)) || '';

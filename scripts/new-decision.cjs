@@ -25,6 +25,9 @@ if (saknas.length) {
 if (!new RegExp('^- ' + fmt.alt(fmt.BESLUT.alternativ) + ':.*\\b[a-h]\\)\\s', 'm').test(blk)) {
   console.error('new-decision: warning: no "- Options: a) ...; b) ..." line, so Radar shows no answer buttons.');
 }
+// The panel and archive-decision.cjs decide a block by filling in an empty Decision line at its end. Without that line
+// the answer is refused with "not open", so add it when it is missing.
+if (!new RegExp('^- ' + fmt.alt(fmt.BESLUT.beslut) + ':', 'm').test(blk)) blk += '\n- Decision:';
 const config = loadConfig(rot).config;
 if (config.team.enabled && config.name && !new RegExp('^- ' + fmt.alt(fmt.BESLUT.agare) + ':', 'm').test(blk)) {
   const agare = `- Owner: ${config.name}`;
