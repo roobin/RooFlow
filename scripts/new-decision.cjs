@@ -11,6 +11,20 @@ const { medLas } = require('./lock.cjs');
 const rot = requireRoot();
 const fil = path.join(rot, fmt.filnamn(rot, 'beslut'));
 let blk = fs.readFileSync(process.argv[2], 'utf8').replace(/\r\n/g, '\n').trim();
+
+// Radar (tolkaBeslut) silently skips a block without a heading or an "Asked by" line, so the owner would never see the
+// question. Refuse such a block (exit 2, nothing written). Without Options the block shows, but with no answer buttons: warn.
+const saknas = [];
+if (!/^## \S/.test(blk)) saknas.push('a heading line "## <short heading>" first');
+if (!/^- Id: B\?$/m.test(blk)) saknas.push('"- Id: B?"');
+if (!new RegExp('^- ' + fmt.alt(fmt.BESLUT.fragar) + ':\\s*\\S', 'm').test(blk)) saknas.push('"- Asked by: <task or person>"');
+if (saknas.length) {
+  console.error('new-decision: the block is not written, Radar could not show it. Missing: ' + saknas.join(', ') + '.');
+  process.exit(2);
+}
+if (!new RegExp('^- ' + fmt.alt(fmt.BESLUT.alternativ) + ':.*\\b[a-h]\\)\\s', 'm').test(blk)) {
+  console.error('new-decision: warning: no "- Options: a) ...; b) ..." line, so Radar shows no answer buttons.');
+}
 const config = loadConfig(rot).config;
 if (config.team.enabled && config.name && !new RegExp('^- ' + fmt.alt(fmt.BESLUT.agare) + ':', 'm').test(blk)) {
   const agare = `- Owner: ${config.name}`;

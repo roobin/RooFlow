@@ -65,7 +65,8 @@ says so" is a B-id too). One question per block.
    - Decision:
    ```
 2. Run `ROOFLOW_ROOT={{NOTEBOOK}} node {{PLUGIN}}/scripts/new-decision.cjs <blockfile>`. It takes the next Id under a lock, counts the
-   `Next Id` line up and prints the Id. Never edit the Id by hand.
+   `Next Id` line up and prints the Id. Never edit the Id by hand. A block without its heading or `Asked by` is refused (exit 2):
+   Radar would not show it. Fix the block and run the script again.
 3. Set `State: asking` and `Needs: B<n>` in your status file. Do not guess. Continue with what does not depend on the decision.
 
 ## The final report

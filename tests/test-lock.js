@@ -55,6 +55,22 @@ function kor(skript, args) {
     ok(/- Id: B10/.test(ark) && /- Id: B11/.test(ark) && /- Decision: a, alice/.test(ark), 'both blocks in the archive with Decision');
     ok(!/- Id: B10\n/.test(lasf('decisions.md')) && !/- Id: B11\n/.test(lasf('decisions.md')), 'both gone from decisions.md');
 
+    // A block Radar would skip is refused with nothing written; a block without Options is written with a warning.
+    const fore = lasf('decisions.md');
+    const dalig = path.join(rot, 'dalig.md');
+    fs.writeFileSync(dalig, block('no asker').replace('- Asked by: test\n', ''));
+    const r1 = await kor(nytt, [dalig]);
+    ok(r1.kod === 2 && /Asked by/.test(r1.err) && lasf('decisions.md') === fore, 'a block without Asked by is refused (exit 2) and nothing is written');
+    fs.writeFileSync(dalig, block('no heading').replace(/^## .+\n/, ''));
+    const r2 = await kor(nytt, [dalig]);
+    ok(r2.kod === 2 && /heading/.test(r2.err) && lasf('decisions.md') === fore, 'a block without a heading is refused');
+    fs.writeFileSync(dalig, block('no options'));
+    const r3 = await kor(nytt, [dalig]);
+    ok(r3.kod === 0 && /no "- Options/.test(r3.err), 'a block without Options is written, with a warning');
+    fs.writeFileSync(dalig, block('options').replace('- Decision:', '- Options: a) yes; b) **(suggestion)** no\n- Decision:'));
+    const r4 = await kor(nytt, [dalig]);
+    ok(r4.kod === 0 && r4.err === '', 'a block with Options gives no warning');
+
     // Team mode: a block without Owner gets the notebook's name; with an Owner line or without team mode it is left as it is.
     const blockMed = (id) => lasf('decisions.md').split(/\n(?=## )/).find((x) => x.includes(`- Id: ${id}\n`)) || '';
     fs.writeFileSync(path.join(rot, 'rooflow.json'), JSON.stringify({ format: 1, name: 'Alice', team: { enabled: true } }));

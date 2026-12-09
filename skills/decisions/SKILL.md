@@ -22,6 +22,8 @@ today. Parked ones (`Decision: parked ...`) go on a line of their own, last.
    `Owner` (optional: the person who decides; in team mode the script adds `name` from `rooflow.json` when it is missing), `Question`, `Why it matters`, `Options` as `a) ... b) **(suggestion)** ...`, and an empty `Decision:`.
 2. Run `node ${CLAUDE_PLUGIN_ROOT}/scripts/new-decision.cjs <blockfile>`. It puts the block first under `## Open`, takes the next Id
    under a lock, counts the `Next Id` line up and prints the Id. Never pick or edit an Id by hand; Ids are never reused.
+   It refuses a block without its heading or `Asked by` (Radar would skip it) and warns when `Options` is missing (no answer
+   buttons). Never add a block to `decisions.md` by hand: the check is the point.
 3. Confirm in one line: "B<n> added".
 
 ## Answers: `B14 a`, `B14: free text`, the button in the panel and `Continue <task>: B14 is decided with the answer "a".`
