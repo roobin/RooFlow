@@ -125,12 +125,10 @@ function gitTry(s, args, opts = {}) {
 // The environment for git that reads the space without anyone at the keyboard: it fails instead of asking for a login.
 // GIT_TERMINAL_PROMPT=0 stops the terminal prompt; an empty GIT_ASKPASS and SSH_ASKPASS stop Git for Windows' askpass
 // window (git skips an empty one, and the variable wins over core.askPass); GCM_INTERACTIVE=never stops the windows of
-// Git Credential Manager; BatchMode stops ssh from asking, unless the owner set their own ssh command.
+// Git Credential Manager. GIT_SSH_COMMAND is left alone: it would override the owner's core.sshCommand.
 // A push (share, claim) is asked for by the owner and keeps the normal environment, so a login can be given there.
 function quietGitEnv(base = process.env) {
-  const env = { ...base, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: '', SSH_ASKPASS: '', GCM_INTERACTIVE: 'never' };
-  if (!base.GIT_SSH_COMMAND && !base.GIT_SSH) env.GIT_SSH_COMMAND = 'ssh -o BatchMode=yes';
-  return env;
+  return { ...base, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: '', SSH_ASKPASS: '', GCM_INTERACTIVE: 'never' };
 }
 
 // The line git itself suggests when it refuses a repository another user owns ("dubious ownership"), or ''.
@@ -224,8 +222,9 @@ function pull(root, ifOlderMinutes = 0) {
     if (fs.existsSync(s.dir) && fs.readdirSync(s.dir).length) throw new Error(`${s.dir} exists and is not a clone of the team space`);
     const r = spawnSync('git', ['clone', '--quiet', s.space.target, s.dir], { encoding: 'utf8', timeout: CLONE_TIMEOUT_MS, env: quietGitEnv() });
     if (r.status !== 0) {
-      // A clone stopped by the timeout can leave a half folder behind; the next try needs it gone.
-      if (!isClone(s)) fs.rmSync(s.dir, { recursive: true, force: true });
+      // A clone stopped by the timeout can leave a half folder (with .git) behind; the next try needs it gone. The folder
+      // was missing or empty before the clone (checked above), so nothing of the owner's is removed.
+      fs.rmSync(s.dir, { recursive: true, force: true });
       return failed(`could not clone ${s.space.target}: ${String(r.stderr || r.error || 'timed out').trim().split('\n')[0]}`);
     }
     backoffClear(root);

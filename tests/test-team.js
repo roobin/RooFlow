@@ -162,8 +162,7 @@ try {
 
   // The background pull: no login prompt, and no new try straight after a failed one (backoff in status/kor/).
   const tyst = require(skript).quietGitEnv({ PATH: 'x' });
-  ok(tyst.GIT_TERMINAL_PROMPT === '0' && tyst.GIT_ASKPASS === '' && tyst.SSH_ASKPASS === '' && tyst.GCM_INTERACTIVE === 'never' && /BatchMode=yes/.test(tyst.GIT_SSH_COMMAND), 'quietGitEnv: no terminal prompt, no askpass, no GCM window, ssh in batch mode');
-  ok(require(skript).quietGitEnv({ GIT_SSH_COMMAND: 'plink' }).GIT_SSH_COMMAND === 'plink', "quietGitEnv: the owner's own ssh command is kept");
+  ok(tyst.GIT_TERMINAL_PROMPT === '0' && tyst.GIT_ASKPASS === '' && tyst.SSH_ASKPASS === '' && tyst.GCM_INTERACTIVE === 'never' && !('GIT_SSH_COMMAND' in tyst), "quietGitEnv: no terminal prompt, no askpass, no GCM window; the ssh command stays the owner's");
   const confB0 = las(path.join(B, 'rooflow.json'));
   const confBort = JSON.parse(confB0);
   confBort.team.space.target = fwd(path.join(tmp, 'gone.git'));
