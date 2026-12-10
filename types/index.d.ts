@@ -121,7 +121,7 @@ export type RadarData = {
 // sokvag: full path (the root's own separator). rel: the path under the root, for the search field.
 export type RadarFil = { sokvag: string; rel: string; mtimeMs: number }
 
-export type PanelFlik = 'beslut' | 'idag' | 'projekt' | 'servrar' | 'agenter' | 'inkorg' | 'kommandon' | 'filer' | 'hjalp'
+export type PanelFlik = 'beslut' | 'idag' | 'projekt' | 'servrar' | 'agenter' | 'inkorg' | 'kommandon' | 'filer' | 'team' | 'hjalp'
 
 // A page of the plugin's docs/ folder, shown in the Help tab: the file name, its first heading and its text.
 export type HjalpSida = { fil: string; titel: string; text: string }

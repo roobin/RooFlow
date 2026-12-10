@@ -1,10 +1,33 @@
 // Pure helpers for the Radar mod. No $, no file I/O: register.tsx does that.
 // The source files are not parsed here. scripts/radar.js is the source of truth; only its status/radar.json is read here.
 
-import type { RadarAgent, RadarAlternativ, RadarBeslut, RadarData, RadarFil, RadarInkorgPost, RadarLofte, RadarServer, RadarSkickat } from '../types'
+import type { RadarAgent, RadarAlternativ, RadarBeslut, RadarData, RadarFil, RadarInkorgPost, RadarLofte, RadarServer, RadarSkickat, RadarTeamMine } from '../types'
 import { arkivRegex, filnamn, FILER, LAGEN } from './format'
 import type { FilBegrepp } from './format'
 import type { Strings } from './strings'
+
+// The team part of radar.json (null when team mode is off or the script is older). What it holds is written by other
+// people, so every field is checked and cleaned before the mod draws it.
+function tolkaTeam(v: unknown): RadarData['team'] {
+  if (!v || typeof v !== 'object') return null
+  const t = v as { mine?: unknown; error?: unknown }
+  const text = (x: unknown) => (typeof x === 'string' ? x.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim() : '')
+  const mine = (Array.isArray(t.mine) ? t.mine : [])
+    .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
+    .map(x => ({ id: text(x.id), kind: text(x.kind), why: text(x.why) as RadarTeamMine['why'], who: text(x.who), title: text(x.title) }))
+    .filter(x => x.id || x.title)
+  return { questions: [], mine, error: text(t.error) }
+}
+
+// What waits for the owner in the team space (team.js list --mine); 0 when there is no team part.
+export function teamAntal(d: RadarData): number {
+  return d.team?.mine?.length ?? 0
+}
+
+// The id is a file name someone else chose and it goes into a prompt: only a plain name gets a button.
+export function arTeamId(id: string): boolean {
+  return /^[\p{L}\p{N}_.-]{1,100}$/u.test(id)
+}
 
 // status/radar.json -> RadarData, or null if the file is broken or lacks the fields the mod needs.
 export function tolkaRadarJson(text: string): RadarData | null {
@@ -37,6 +60,7 @@ export function tolkaRadarJson(text: string): RadarData | null {
       beslut: d.vantarPa?.beslut ?? [],
       annat: d.vantarPa?.annat ?? [],
     },
+    team: tolkaTeam(d.team),
     korNu: Array.isArray(d.korNu) ? d.korNu.filter(n => typeof n === 'string') : [],
     starStill: d.starStill ?? [],
     projekt: d.projekt,
@@ -119,9 +143,10 @@ export function agentDelning(d: RadarData): { kor: RadarAgent[]; ovriga: RadarAg
   }
 }
 
-export function sammanfattning(d: RadarData, kontext: number | null, S: Strings): string {
+export function sammanfattning(d: RadarData, kontext: number | null, S: Strings, team = false): string {
   const b = bandDelar(d, kontext, S)
-  return [b.idag, b.agenter, ...(b.kontext ? [b.kontext] : [])].join(' · ')
+  const n = team ? teamAntal(d) : 0
+  return [b.idag, b.agenter, ...(n ? [S.team(n)] : []), ...(b.kontext ? [b.kontext] : [])].join(' · ')
 }
 
 export function beslutEtikett(antal: number, S: Strings): string {
@@ -566,25 +591,27 @@ export function angraSekunder(v: unknown): number {
   return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 60 ? v : ANGRA_SEKUNDER
 }
 
-export type Miljo = { rot: string; language: string; servers: boolean; platform: string; autoContinue: boolean; undoSeconds: number }
+export type Miljo = { rot: string; language: string; servers: boolean; team: boolean; platform: string; autoContinue: boolean; undoSeconds: number }
 
-export const TOM_MILJO: Miljo = { rot: '', language: 'en', servers: false, platform: 'unknown', autoContinue: true, undoSeconds: ANGRA_SEKUNDER }
+export const TOM_MILJO: Miljo = { rot: '', language: 'en', servers: false, team: false, platform: 'unknown', autoContinue: true, undoSeconds: ANGRA_SEKUNDER }
 
-// rooflow.json -> what the mod needs: the language ("language", older "sprak"; default en), the addons and
+// rooflow.json -> what the mod needs: the language ("language", older "sprak"; default en), the addons, team mode (on
+// only with a git space, as scripts/radar.js) and
 // "decisions": { "autoContinue" (default true), "undoSeconds" (default ANGRA_SEKUNDER, 0 to 60) }. Broken file: defaults.
-export function tolkaKonfig(text: string): { language: string; servers: boolean; autoContinue: boolean; undoSeconds: number } {
+export function tolkaKonfig(text: string): { language: string; servers: boolean; team: boolean; autoContinue: boolean; undoSeconds: number } {
   let o: unknown
   try {
     o = JSON.parse(text.replace(/^﻿/, ''))
   } catch {
-    return { language: 'en', servers: false, autoContinue: true, undoSeconds: ANGRA_SEKUNDER }
+    return { language: 'en', servers: false, team: false, autoContinue: true, undoSeconds: ANGRA_SEKUNDER }
   }
-  if (!o || typeof o !== 'object' || Array.isArray(o)) return { language: 'en', servers: false, autoContinue: true, undoSeconds: ANGRA_SEKUNDER }
-  const r = o as { language?: unknown; sprak?: unknown; addons?: unknown; decisions?: unknown }
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return { language: 'en', servers: false, team: false, autoContinue: true, undoSeconds: ANGRA_SEKUNDER }
+  const r = o as { language?: unknown; sprak?: unknown; addons?: unknown; decisions?: unknown; team?: unknown }
+  const team = r.team as { enabled?: unknown; space?: { type?: unknown } } | null | undefined
   const sprak = typeof r.language === 'string' ? r.language : typeof r.sprak === 'string' ? r.sprak : 'en'
   const tillagg = r.addons && typeof r.addons === 'object' && !Array.isArray(r.addons) ? (r.addons as { servers?: unknown }) : {}
   const beslut = r.decisions && typeof r.decisions === 'object' && !Array.isArray(r.decisions) ? (r.decisions as { autoContinue?: unknown; undoSeconds?: unknown }) : {}
-  return { language: sprak.trim().toLowerCase() === 'sv' ? 'sv' : 'en', servers: tillagg.servers === true, autoContinue: beslut.autoContinue !== false, undoSeconds: angraSekunder(beslut.undoSeconds) }
+  return { language: sprak.trim().toLowerCase() === 'sv' ? 'sv' : 'en', servers: tillagg.servers === true, team: team?.enabled === true && team.space?.type === 'git', autoContinue: beslut.autoContinue !== false, undoSeconds: angraSekunder(beslut.undoSeconds) }
 }
 
 // A free-text answer that holds the agent back: nothing is sent by itself. Swedish and English, at the start of the answer.

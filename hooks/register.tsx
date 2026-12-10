@@ -11,7 +11,7 @@ import type { HjalpSida, PanelFlik, RadarAgent, RadarBeslut, RadarData, RadarFil
 import {
   agentDelning, antalVantar, arStoppSvar, arUtfalld, tolkaOppet, arBekraftad, arLeverans, BEKRAFTA_MS, arSparrad, beslutEtikett, beslutGrupper, beslutRad, arTryckt, beslutSignatur, fastaFiler, filMappar, filRad, filtreraFiler, formatVarning, gammalText,
   hittaRot, hjalpTitel, hoppaOverFiler, hoppaOverProjekt, inkorgAntal, inkorgFil, inkorgTotal, isoDatum,
-  klockslag, kort, MOBIL_FLIKAR, visaLage, oppnaUrlArgv, postForsta, postPrompt, rapportFalt, rapportOrdning, sammanfattning, senasteFiler, senasteLeveranser, sektionOppenStandard, skiljetecken, svarsEtikett, TOM_MILJO, tolkaInboxSvar,
+  klockslag, kort, MOBIL_FLIKAR, visaLage, oppnaUrlArgv, postForsta, postPrompt, rapportFalt, rapportOrdning, sammanfattning, senasteFiler, senasteLeveranser, sektionOppenStandard, skiljetecken, arTeamId, teamAntal, svarsEtikett, TOM_MILJO, tolkaInboxSvar,
   korNyckel, localhost, loftenInom, nyaBeslut, projektFarg, runasArgv, bandDelar, textPa, tolkaFarger, tolkaKonfig,
   tolkaDecideSvar, tolkaRadarJson, tolkaServrar, tolkaServrarSvar, vsCodeArgv, winSokvag, kortDatum, tolkaMorgon, punktaRader,
 } from './las'
@@ -43,12 +43,19 @@ const FLIKAR: { flik: PanelFlik; namn: (S: Strings) => string }[] = [
   { flik: 'inkorg', namn: S => S.tabInbox },
   { flik: 'kommandon', namn: S => S.tabCommands },
   { flik: 'filer', namn: S => S.tabFiles },
+  { flik: 'team', namn: S => S.tabTeam },
   { flik: 'hjalp', namn: S => S.tabHelp },
 ]
 
-// The tabs that are shown: Servers is an addon (rooflow.json "addons": { "servers": true }). The hotkeys follow the order.
+// The tabs that are shown: Servers is an addon (rooflow.json "addons": { "servers": true }), Team needs team mode.
+function visas(flik: PanelFlik, inst: Inst): boolean {
+  return flik === 'servrar' ? inst.servers : flik === 'team' ? inst.team : true
+}
+
+// The hotkeys follow the order. Team has 0, so that no other tab changes its digit and none needs a tenth.
 function synligaTabbar(inst: Inst): { flik: PanelFlik; namn: string; hotkey: string }[] {
-  return FLIKAR.filter(f => f.flik !== 'servrar' || inst.servers).map((f, i) => ({ flik: f.flik, namn: f.namn(inst.S), hotkey: String(i + 1) }))
+  let n = 0
+  return FLIKAR.filter(f => visas(f.flik, inst)).map(f => ({ flik: f.flik, namn: f.namn(inst.S), hotkey: f.flik === 'team' ? '0' : String(++n) }))
 }
 
 const data = atom({ plugin: 'rooflow', key: 'data' } as const, null)
@@ -90,12 +97,12 @@ const fortsattVantar = atom({ plugin: 'rooflow', key: 'fortsattVantar' } as cons
 const OPPET_NYCKEL = 'oppet'
 
 // What a hook needs to know about the notebook it works for. null from instans() means "not in a notebook: do nothing".
-type Inst = { rot: string; S: Strings; lang: string; plugin: string; servers: boolean; platform: string; autoContinue: boolean; undoSeconds: number }
+type Inst = { rot: string; S: Strings; lang: string; plugin: string; servers: boolean; team: boolean; platform: string; autoContinue: boolean; undoSeconds: number }
 
 async function instans($: EngineInterface): Promise<Inst | null> {
   const m = await read($, miljo)
   if (!m.rot) return null
-  return { rot: m.rot, S: stringsFor(m.language), lang: m.language, plugin: $.plugin.root.replace(/\\/g, '/'), servers: m.servers, platform: m.platform, autoContinue: m.autoContinue !== false, undoSeconds: m.undoSeconds }
+  return { rot: m.rot, S: stringsFor(m.language), lang: m.language, plugin: $.plugin.root.replace(/\\/g, '/'), servers: m.servers, team: m.team === true, platform: m.platform, autoContinue: m.autoContinue !== false, undoSeconds: m.undoSeconds }
 }
 
 // The notebook the session works in: the nearest folder above the session's cwd with rooflow.json (ROOFLOW_ROOT, if set,
@@ -148,7 +155,7 @@ async function lasKonfig($: EngineInterface, rot: string): Promise<void> {
     // No readable rooflow.json: the defaults.
   }
   const k = tolkaKonfig(text)
-  await update($, miljo, m => ({ ...m, rot, language: k.language, servers: k.servers, autoContinue: k.autoContinue, undoSeconds: k.undoSeconds }))
+  await update($, miljo, m => ({ ...m, rot, language: k.language, servers: k.servers, team: k.team, autoContinue: k.autoContinue, undoSeconds: k.undoSeconds }))
 }
 
 // The plugin's script, run by node with the notebook as cwd (the scripts find the notebook from there).
@@ -681,7 +688,7 @@ export const register: Register = on => {
     const inst = await instans($)
     if (!inst) return next(e)
     const arg = (e.args ?? '').trim().toLowerCase()
-    const ny = FLIKAR.filter(f => f.flik !== 'servrar' || inst.servers).find(
+    const ny = FLIKAR.filter(f => visas(f.flik, inst)).find(
       f =>
         f.flik === arg ||
         f.namn(sv).toLowerCase() === arg ||
@@ -733,6 +740,7 @@ export const register: Register = on => {
           )}
           <Button key="band-idag" plain label={delar.idag} onPress={() => void oppnaPanel($, inst, 'idag')} />
           <Button key="band-agenter" plain label={delar.agenter} onPress={() => void oppnaPanel($, inst, 'agenter')} />
+          {inst.team && teamAntal(d) ? <Button key="band-team" plain label={S.team(teamAntal(d))} onPress={() => void oppnaPanel($, inst, 'team')} /> : null}
           {delar.kontext ? <Text>{delar.kontext}</Text> : null}
           {gammal ? <Text color="warning">{gammal}</Text> : null}
           {veckaText ? (
@@ -809,12 +817,13 @@ export const register: Register = on => {
     else if (vald === 'kommandon') innehall = kommandoFlik($, inst, d, await read($, tryck), nu, els)
     else if (vald === 'filer') innehall = await filFlik($, inst, d, mobil, els)
     else if (vald === 'hjalp') innehall = await hjalpFlik($, inst, els)
+    else if (vald === 'team') innehall = teamFlik($, inst, d, await read($, tryck), nu, els)
     else innehall = await beslutFlik($, inst, d, await read($, skickat), nu, bredd, mobil, els)
 
     return (
       <Box flexDirection="column" gap={1}>
         {/* The band is not shown on mobile: the panel's first row is then the same summary. */}
-        {mobil ? <Text key="sammanfattning">{sammanfattning(d, await read($, kontext), S)}</Text> : null}
+        {mobil ? <Text key="sammanfattning">{sammanfattning(d, await read($, kontext), S, inst.team)}</Text> : null}
         {gammal ? <Text color="warning">{gammal}</Text> : null}
         {flikrad}
         {feltext ? <Text color="warning">{feltext}</Text> : null}
@@ -830,6 +839,7 @@ function flikNamn(f: PanelFlik, namn: string, d: RadarData, inst: Inst): string 
   // The same two numbers as the band's "Agents 0 running, 2 waiting".
   if (f === 'agenter') return inst.S.tabAgentsCount((d.korNu ?? []).length, antalVantar(d))
   if (f === 'inkorg') return `${namn} ${inkorgAntal(d)}`
+  if (f === 'team') return `${namn} ${teamAntal(d)}`
   return namn
 }
 
@@ -1043,6 +1053,53 @@ async function idagFlik($: EngineInterface, inst: Inst, d: RadarData, els: any) 
           {morgon.text ? <Markdown text={punktaRader(morgon.text)} /> : null}
         </Box>
       ) : null}
+    </Box>
+  )
+}
+
+// What waits for the owner in the team space. Titles, names and ids are other people's text: drawn as plain Text and
+// Button labels, never as Markdown. A button sends a prompt that names the id; nothing here writes or pushes.
+function teamFlik($: EngineInterface, inst: Inst, d: RadarData, tr: Record<string, { tid: string; ms: number }>, nu: number, els: any) {
+  const S = inst.S
+  const { Box, Text, Button } = els
+  const lista = d.team?.mine ?? []
+  const forsta = lista.findIndex(x => arTeamId(x.id))
+  return (
+    <Box flexDirection="column" gap={1}>
+      {d.team?.error ? <Text color="warning">{S.teamError(kort(d.team.error, 120))}</Text> : null}
+      <Box flexDirection="column">
+        <Text bold>{S.teamHeading(lista.length)}</Text>
+        {lista.length === 0 ? <Text dimColor>{S.teamNothing}</Text> : null}
+        <Box flexDirection="column" gap={1}>
+          {lista.map((x, i) => {
+            const nyckel = `team:${x.id}`
+            const t = tr[nyckel]
+            const skickad = arTryckt(t, nu) ? t : undefined
+            return (
+              <Box key={`team-${i}`} flexDirection="row">
+                <Box flexShrink={0}>
+                  <Text>{'• '}</Text>
+                </Box>
+                <Box flexDirection="column" flexShrink={1}>
+                  <Text wrap="wrap">
+                    {kort(S.teamWhy[x.why] ?? x.why, 20)}
+                    {x.who ? ` · ${S.teamFrom(x.why, kort(x.who, 30))}` : ''} · {kort(x.title || x.id, 80)}
+                  </Text>
+                  {arTeamId(x.id) ? (
+                    <Button
+                      key={`team-knapp-${i}`}
+                      autoFocus={i === forsta ? true : undefined}
+                      dimColor={skickad ? true : undefined}
+                      label={skickad ? S.sorted(skickad.tid) : S.teamButton(x.why, kort(x.id, 50))}
+                      onPress={() => void tryckEnGang($, inst, nyckel, () => $.prompt.submit({ text: S.teamPrompt(x.why, x.id), asUser: true }))}
+                    />
+                  ) : null}
+                </Box>
+              </Box>
+            )
+          })}
+        </Box>
+      </Box>
     </Box>
   )
 }

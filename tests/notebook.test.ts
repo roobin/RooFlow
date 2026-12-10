@@ -49,13 +49,15 @@ describe('paths that follow the root\'s own style', () => {
 
 describe('rooflow.json: language and addons', () => {
   test('defaults to English, no addons; sv and the older sprak key are read', () => {
-    expect(tolkaKonfig('{}')).toEqual({ language: 'en', servers: false, autoContinue: true, undoSeconds: 4 })
-    expect(tolkaKonfig('{"language":"sv","addons":{"servers":true}}')).toEqual({ language: 'sv', servers: true, autoContinue: true, undoSeconds: 4 })
-    expect(tolkaKonfig('{"sprak":"sv"}')).toEqual({ language: 'sv', servers: false, autoContinue: true, undoSeconds: 4 })
-    expect(tolkaKonfig('{"language":"de"}')).toEqual({ language: 'en', servers: false, autoContinue: true, undoSeconds: 4 })
+    expect(tolkaKonfig('{}')).toEqual({ language: 'en', servers: false, team: false, autoContinue: true, undoSeconds: 4 })
+    expect(tolkaKonfig('{"language":"sv","addons":{"servers":true}}')).toEqual({ language: 'sv', servers: true, team: false, autoContinue: true, undoSeconds: 4 })
+    expect(tolkaKonfig('{"sprak":"sv"}')).toEqual({ language: 'sv', servers: false, team: false, autoContinue: true, undoSeconds: 4 })
+    expect(tolkaKonfig('{"language":"de"}')).toEqual({ language: 'en', servers: false, team: false, autoContinue: true, undoSeconds: 4 })
     expect(tolkaKonfig('{"addons":{"servers":"yes"}}').servers).toBe(false)
-    expect(tolkaKonfig('not json')).toEqual({ language: 'en', servers: false, autoContinue: true, undoSeconds: 4 })
-    expect(tolkaKonfig('')).toEqual({ language: 'en', servers: false, autoContinue: true, undoSeconds: 4 })
+    expect(tolkaKonfig('not json')).toEqual({ language: 'en', servers: false, team: false, autoContinue: true, undoSeconds: 4 })
+    expect(tolkaKonfig('{"team":{"enabled":true,"space":{"type":"git","target":"x"}}}').team).toBe(true)
+    expect(tolkaKonfig('{"team":{"enabled":true}}').team).toBe(false)
+    expect(tolkaKonfig('')).toEqual({ language: 'en', servers: false, team: false, autoContinue: true, undoSeconds: 4 })
   })
 
   test('decisions: autoContinue on unless false, undoSeconds a whole number from 0 to 60, otherwise 4', () => {
