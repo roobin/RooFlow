@@ -179,7 +179,7 @@ declare module 'claude-code' {
       vecka: number | null
       // The notebook: the root (empty = none, the mod does nothing), the language and addons from rooflow.json, and the operating system.
       // autoContinue and undoSeconds: rooflow.json decisions.autoContinue (default true) and decisions.undoSeconds (default 4).
-      miljo: { rot: string; language: string; servers: boolean; platform: string; autoContinue: boolean; undoSeconds: number }
+      miljo: { rot: string; language: string; servers: boolean; team: boolean; platform: string; autoContinue: boolean; undoSeconds: number }
       // Decided decisions whose prompt is sent when the undo window ends (ms: when it was decided). task "": no agent, the prompt is "B14 a".
       fortsatt: { id: string; task: string; text: string; ms: number }[]
       // Continue prompts that were not sent (Undo, a holding answer, or autoContinue off): a "Continue the agent" (or "Send" without task) button each.
